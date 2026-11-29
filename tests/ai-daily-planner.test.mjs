@@ -88,7 +88,11 @@ test('calendar day tab and AI state picker work without changing existing task s
     const storage=new Map([['toki-workspace-v1',JSON.stringify(w)]]);
     const ui=createWorkspace({storage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},render(){},toast(){},escapeHTML:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icon:()=>'',getTimeRecords:()=>[{date:'2026-11-08',minutes:30,deleted:false}],uid:id,localDate:()=> '2026-11-08',startRecord(){}});
     assert.match(ui.calendar(),/data-workspace-calendar-view="day" class="active"/);
-    assert.match(ui.actionBoard(true),/これからやること[\s\S]*home-planner-preview[\s\S]*<time>09:00<\/time>[\s\S]*<time>12:00<\/time>/);
+    assert.doesNotMatch(ui.actionBoard(true),/home-planner-preview|1日手帳を開く/);
+    const grid=ui.calendar();
+    assert.deepEqual([...grid.matchAll(/class="work-planner-lane" data-lane="(\w+)"/g)].map(m=>m[1]),['events','self','ai']);
+    assert.match(grid,/--duration:60px/);
+    assert.match(grid,/popovertarget="planner-detail-/);
     ui.click({dataset:{workspaceCalendarView:'month'}});
     assert.match(ui.calendar(),/09:00〜10:00/);
     ui.click({dataset:{workspaceCalendarView:'day'}});

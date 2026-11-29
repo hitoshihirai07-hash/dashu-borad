@@ -487,17 +487,31 @@
 .work-day-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .work-day-summary>span{background:#f1f8f3;border:1px solid #d9e8dd;border-radius:9px;padding:9px 12px;color:#315f46;font-size:12px}
 .work-day-planner>.muted{font-size:12px;line-height:1.7;margin:0}
-.work-planner-schedule h3,.home-planner-preview h3{margin:0 0 8px;color:#315844;font-size:14px}
-.work-planner-timeline,.home-planner-preview ol{list-style:none;margin:0;padding:0}
-.work-planner-timeline>li{display:grid;grid-template-columns:3.4rem minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid #d6e5db}
-.work-planner-timeline time,.home-planner-preview time{font-variant-numeric:tabular-nums;color:#315844;font-weight:700}
-.work-planner-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:8px}
-.home-planner-preview{border-top:1px solid #d6e5db;margin-top:8px;padding-top:8px;min-width:0}
-.home-planner-preview h3,.home-planner-preview p{margin:0}
-.home-planner-preview ol{max-height:9rem;overflow-y:auto}
-.home-planner-preview li{display:grid;grid-template-columns:3rem 4rem minmax(0,1fr);align-items:baseline;gap:5px;font-size:13px}
-.home-planner-preview li>span{color:#546d5e}
-.home-planner-preview li button{text-align:left;overflow-wrap:anywhere;justify-self:start}
+.work-planner-grid{display:grid;grid-template-columns:clamp(38px,6vw,64px) repeat(3,minmax(0,1fr));border:1px solid #ccdcd0;border-radius:8px;min-width:0}
+.work-planner-heading,.work-planner-undated-label{padding:6px 2px;background:#edf5ee;color:#335843;text-align:center;font-size:12px;font-weight:700}
+.work-planner-heading{position:sticky;top:0;z-index:1;border-bottom:1px solid #c5d6c9}
+.work-planner-ruler,.work-planner-lane{height:calc(var(--minutes)*1px);background:repeating-linear-gradient(to bottom,#d1dfd5 0 1px,transparent 1px 30px,#edf2ee 30px 31px,transparent 31px 60px)}
+.work-planner-ruler time{display:block;height:60px;text-align:center;color:#4b6353;font:600 11px/20px system-ui;font-variant-numeric:tabular-nums}
+.work-planner-lane,.work-planner-undated{min-width:0;border-left:1px solid #d6e3d9;--ink:#28583e;--tint:#dff0e4}
+.work-planner-grid [data-lane="events"]{--ink:#765221;--tint:#f9edce}
+.work-planner-grid [data-lane="ai"]{--ink:#295e80;--tint:#e0eef8}
+.work-planner-lane{overflow-x:auto;overflow-y:hidden}
+.work-planner-slots{display:grid;grid-auto-flow:column dense;grid-template-rows:repeat(var(--minutes),1px);grid-auto-columns:minmax(52px,1fr)}
+.work-planner-marker{position:relative;display:block;min-width:0;align-self:stretch;margin:0 1px;border:0;background:transparent;padding:0 3px;color:var(--ink);text-align:left;font:600 12px/22px system-ui;cursor:pointer}
+.work-planner-marker.has-duration{background:linear-gradient(to bottom,var(--tint) var(--duration),transparent var(--duration))}
+.work-planner-marker.has-duration::before{content:"";position:absolute;top:0;left:0;height:var(--duration);border-left:3px solid var(--ink)}
+.work-planner-marker>span{position:absolute;top:0;left:5px;right:2px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.work-planner-marker.at-point>span::before{content:"";display:inline-block;border-radius:50%;width:5px;height:5px;background:currentColor;margin-right:3px;vertical-align:middle}
+.work-planner-marker time{font-variant-numeric:tabular-nums}
+.work-planner-marker.is-done>span{text-decoration:line-through;opacity:.75}
+.work-planner-marker:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.work-planner-undated,.work-planner-undated-label{border-top:1px solid #c5d6c9}
+.work-planner-undated{padding:3px 0}
+.work-planner-undated .work-planner-marker{width:calc(100% - 2px);height:24px}
+.work-planner-undated-label{font-size:10px}
+.work-planner-popover{width:min(22rem,90vw);max-height:75vh;padding:12px;border:1px solid #c4d7c8;border-radius:10px;box-shadow:0 8px 30px #17372230}
+.work-planner-popover:popover-open{display:grid;gap:6px}
+.work-planner-popover>.text-button{justify-self:end}
 .work-planner-card{padding:9px;border-radius:8px;border:1px solid #cae3d2;border-left:4px solid #5d9f79;background:#eff8f1;display:grid;align-content:start;gap:5px;min-width:0}
 .work-planner-card.is-event{background:#fff8e9;border-color:#ead9b6;border-left-color:#c59a57}
 .work-planner-card.is-ai{background:#ecf5fd;border-color:#cbddeb;border-left-color:#669cc6}
