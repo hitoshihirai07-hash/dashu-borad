@@ -428,7 +428,7 @@ export function calendarItems(current,start,end,{tasks=true,events=true,habits=t
   const days={},insert=(day,item)=>{if(day>=start&&day<=end)(days[day]??=[]).push(item);};
   if(tasks)for(const t of current.tasks){
     if(['waiting','someday'].includes(t.status)){if(t.reviewDate)insert(t.reviewDate,{kind:'review',id:t.id,title:t.title});continue;}
-    if(t.due)insert(t.due,{kind:'task',id:t.id,title:t.title,done:t.status==='done',virtual:false});
+    if(t.due)insert(t.due,{kind:'task',id:t.id,title:t.title,time:t.startTime,endTime:t.endTime,done:t.status==='done',virtual:false});
     // Future recurrences are previews only. No additional tasks are saved to storage.
     if(t.repeat&&t.due&&t.status!=='done'){
       const first=toUTC(t.due>start?t.due:start);
@@ -436,11 +436,11 @@ export function calendarItems(current,start,end,{tasks=true,events=true,habits=t
         const date=fromUTC(d);if(date===t.due)continue;
         const rule=t.repeat,monthLast=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
         const matches=rule.type==='daily'||rule.type==='weekly'&&rule.days.includes(d.getUTCDay())||rule.type==='monthly'&&d.getUTCDate()===Math.min(rule.monthDay,monthLast);
-        if(matches)insert(date,{kind:'task',id:t.id,title:t.title,done:false,virtual:true});
+        if(matches)insert(date,{kind:'task',id:t.id,title:t.title,time:t.startTime,endTime:t.endTime,done:false,virtual:true});
       }
     }
   }
-  if(events)for(const e of current.events)insert(e.date,{kind:'event',id:e.id,title:e.title,time:e.allDay?'':e.time,allDay:e.allDay,done:e.status==='done'});
+  if(events)for(const e of current.events)insert(e.date,{kind:'event',id:e.id,title:e.title,time:e.allDay?'':e.time,endTime:e.endTime,allDay:e.allDay,done:e.status==='done'});
   if(habits){
     const now=new Date(),currentDay=today||`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;for(let d=toUTC(start);fromUTC(d)<=end;d.setUTCDate(d.getUTCDate()+1)){
       const day=fromUTC(d);if(day<=currentDay)insert(day,{kind:'habit',count:(current.habits[day]||[]).length,total:HABITS.length});
@@ -470,11 +470,15 @@ export function dailyPlanner(current,day,records=[],{today=day,showTasks=true,sh
     if(!due&&!requestedToday&&!focus&&!pendingToday&&!predicted)continue;
     const time=(due||predicted)&&t.startTime?t.startTime:(requestedToday?requested.time:'');
     const timeType=(due||predicted)&&t.startTime?'予定':requestedToday?'依頼':'未設定';
-    lanes[t.assignee].push({kind:'task',id:t.id,title:t.title,estimateMinutes:t.estimateMinutes,time,endTime:(due||predicted)?t.endTime:'',timeType,done:t.status==='done',virtual:predicted&&!due,assignee:t.assignee,aiState:predicted&&!due?'not_requested':t.aiState,aiService:t.aiService,aiRequestedAt:predicted&&!due?'':t.aiRequestedAt,aiCheckedAt:predicted&&!due?'':t.aiCheckedAt});
+    lanes[t.assignee].push({kind:'task',id:t.id,title:t.title,status:t.status,priority:t.priority,estimateMinutes:t.estimateMinutes,time,endTime:(due||predicted)?t.endTime:'',timeType,done:t.status==='done',virtual:predicted&&!due,assignee:t.assignee,aiState:predicted&&!due?'not_requested':t.aiState,aiService:t.aiService,aiRequestedAt:predicted&&!due?'':t.aiRequestedAt,aiCheckedAt:predicted&&!due?'':t.aiCheckedAt});
   }
-  for(const lane of Object.values(lanes))lane.sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.title.localeCompare(b.title,'ja'));
+  const byStart=(a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||
+    Number(a.kind==='event')-Number(b.kind==='event')||
+    (a.kind==='task'?workspaceTaskSort(a,b):a.title.localeCompare(b.title,'ja'));
+  for(const lane of Object.values(lanes))lane.sort(byStart);
+  const timeline=Object.values(lanes).flat().filter(item=>item.time).sort(byStart);
   const selfMinutes=records.filter(r=>!r.deleted&&r.date===day).reduce((sum,r)=>sum+(Number.isFinite(r.minutes)&&r.minutes>0?r.minutes:0),0);
-  return {day,lanes,selfMinutes};
+  return {day,lanes,selfMinutes,timeline};
 }
 
 export function workspaceTaskProgress(task){

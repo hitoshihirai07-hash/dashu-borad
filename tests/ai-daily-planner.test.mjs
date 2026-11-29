@@ -44,6 +44,19 @@ test('3 lanes render assigned tasks, AI requests and events; only manual records
   const pending=add(w,'tasks',{title:'AIの返信を待つ',assignee:'ai',aiState:'requested',aiRequestedAt:'2026-11-06T03:00:00.000Z',status:'todo',priority:'normal'});
   assert.equal(dailyPlanner(pending,'2026-11-08',[],{today:'2026-11-08'}).lanes.ai.length,2,'pending requests are visible on today regardless of their original date');
 });
+test('the timeline uses exact start times, orders simultaneous tasks before events and respects filters',()=>{
+  const day='2026-11-08';
+  let w=workspaceFresh();
+  for(const [title,time] of [['早朝','00:05'],['同時刻の予定','09:45'],['終日',''],['深夜','23:59']])
+    w=add(w,'events',{title,date:day,time,allDay:title==='終日'});
+  for(const [title,startTime,priority] of [['時刻未定','','high'],['通常','09:45','normal'],['優先','09:45','high'],['先に開始','09:15','normal']])
+    w=add(w,'tasks',{title,due:day,startTime,status:'todo',priority});
+  const titles=opts=>dailyPlanner(w,day,[],opts).timeline.map(x=>x.title);
+  assert.deepEqual(titles({}),['早朝','先に開始','優先','通常','同時刻の予定','深夜']);
+  assert.deepEqual(titles({showTasks:false}),['早朝','同時刻の予定','深夜']);
+  assert.deepEqual(titles({showEvents:false}),['先に開始','優先','通常']);
+  assert.deepEqual(dailyPlanner(w,'2026-11-09').timeline,[]);
+});
 test('planned times are valid and strictly same-day; old cloud backups remain syncable',()=>{
   const w=base();assert.throws(()=>add(w,'events',{title:'誤り',date:'2026-11-08',time:'12:00',endTime:'11:00'}),/不正/);
   assert.throws(()=>add(w,'tasks',{title:'日付なし時間',status:'todo',priority:'normal',startTime:'10:00'}),/不正/);
@@ -74,7 +87,10 @@ test('calendar day tab and AI state picker work without changing existing task s
   try{
     const storage=new Map([['toki-workspace-v1',JSON.stringify(w)]]);
     const ui=createWorkspace({storage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},render(){},toast(){},escapeHTML:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icon:()=>'',getTimeRecords:()=>[{date:'2026-11-08',minutes:30,deleted:false}],uid:id,localDate:()=> '2026-11-08',startRecord(){}});
-    assert.match(ui.calendar(),/月/);
+    assert.match(ui.calendar(),/data-workspace-calendar-view="day" class="active"/);
+    assert.match(ui.actionBoard(true),/これからやること[\s\S]*home-planner-preview[\s\S]*<time>09:00<\/time>[\s\S]*<time>12:00<\/time>/);
+    ui.click({dataset:{workspaceCalendarView:'month'}});
+    assert.match(ui.calendar(),/09:00〜10:00/);
     ui.click({dataset:{workspaceCalendarView:'day'}});
     let html=ui.calendar();
     for(const label of ['1日手帳','予定','自分の作業','AIに依頼','分析をAIに依頼','自分の作業記録：0時間30分'])assert(html.includes(label),label);
