@@ -124,7 +124,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       <div class="work-task-quick"><div><strong>${progress.total?'次にやる作業':'最初の一手'}</strong><p>${progress.next?clean(progress.next):progress.total?'すべてチェック済み':'未設定'}${progress.total?` <small>（${progress.done}/${progress.total}件）</small>`:''}</p>${t.estimateMinutes!=null?`<p class="workspace-meta">見積 ${t.estimateMinutes}分 ・ 実績 ${minutes}分</p>`:''}</div><div class="work-task-quick-buttons">${t.assignee==='ai'?`<button type="button" class="button secondary" data-workspace-task-copy="${esc(t.id)}">依頼文をコピー</button>`:''}<button type="button" class="button primary" data-workspace-record="${esc(t.id)}">時間を記録</button>${minutes>0?`<span class="work-time-tag">記録済 ${timeText(minutes)}</span>`:''}</div></div>
       ${t.steps.length?`<section class="work-detail-section"><h3>作業チェックリスト <small>${t.steps.filter(s=>s.done).length}/${t.steps.length}</small></h3><div class="work-step-list">${t.steps.map((s,i)=>`<label class="work-step"><input type="checkbox" data-workspace-step="${esc(t.id)}" data-index="${i}" ${s.done?'checked':''} ${t.status==='done'?'disabled':''}><span class="${s.done?'checked':''}">${esc(s.text)}</span></label>`).join('')}</div></section>`:''}
       ${overdue?`<aside class="work-overdue-notice" role="status"><strong>このタスクは期限を${daysLate(t.due,localDate())}日過ぎています</strong><p>予定日は自動変更されません。必要なら変更してください。</p>${overdueActions(t)}</aside>`:''}
-      ${t.sourceNotionPage?`<div class="work-task-origin">Notionの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元ページを開く</a></div>`:''}
+      ${t.sourceNotionPage?`<div class="work-task-origin">${/docs\.google\.com\/spreadsheets/i.test(t.sourceNotionUrl)?`スプレッドシートの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元のシートを開く</a>`:`Notionの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元ページを開く</a>`}</div>`:''}
       <details class="work-detail-extra" data-workspace-detail-expanded="${esc(t.id)}" ${expandedDetailTasks.has(t.id)?'open':''}><summary>作業の内容・メモ・履歴を表示</summary><div class="work-detail-extra-body">
       ${t.dueHistory.length?`<section class="work-detail-section work-deadline-history"><h3>予定日の変更履歴</h3><p class="workspace-meta">最初の期限：${esc((t.originalDue||t.dueHistory[0].from))} ・ 現在の期限：${esc(t.due||'未設定')}</p><details><summary>変更履歴を見る（${t.dueHistory.length}件）</summary><ol>${[...t.dueHistory].reverse().map(h=>`<li>${esc(h.from)} → ${esc(h.to||'日付未定')}（${esc(formatStamp(h.at))}）</li>`).join('')}</ol></details></section>`:''}
       ${t.assignee==='ai'?`<section class="work-detail-section work-ai-details"><div class="work-section-head"><h3>AI依頼：${esc(t.aiService||'依頼先未設定')}</h3></div><div class="work-ai-detail-layout"><div class="work-ai-detail-status">${aiStatusControl(t)}</div><div class="work-ai-detail-times"><span><strong>依頼日時</strong>${esc(formatStamp(t.aiRequestedAt)||'未記録')}</span><span><strong>確認日時</strong>${esc(formatStamp(t.aiCheckedAt)||'未記録')}</span></div></div><p class="muted">依頼から${t.aiCheckedAt?'確認':'現在'}までの経過：${esc(aiElapsed(t))}。これは待ち時間であり、AIの実稼働時間でも自分の作業時間でもありません。</p>${t.aiState==='done'&&t.status!=='done'?'<p class="work-ai-task-hint">AIの確認は済んでいますが、このタスクはまだ未完了です。完了した場合は状態を「完了」に変更してください。</p>':''}</section>`:''}
@@ -589,18 +589,20 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     if(updated)save({...value,tasks});
     return updated;
   }
-  function promoteNotionCandidate({id,title,url,status,day,project='',prompt=''}) {
+  function promoteNotionCandidate({id,title,url,status,day,project='',prompt='',priority='normal',memo=''}) {
     if(error)throw Error(error);
     if(status!=='対応可能')throw Error('対応可能な候補だけを登録できます。');
-    if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw Error('候補IDが不正です。');
+    if(typeof id!=='string'||!/^[0-9a-zA-Z_-]{1,64}$/.test(id))throw Error('候補IDが不正です。');
     if(typeof title!=='string'||!title.trim()||title.length>160)throw Error('タスク名を確認してください。');
     if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('実行日を選んでください。');
-    if(typeof url!=='string'||!/^https:\/\//i.test(url))throw Error('Notionの元ページを確認できません。');
+    if(typeof url!=='string'||!/^https:\/\//i.test(url))throw Error('元の参照先リンクを確認できません。');
     if(typeof project!=='string'||project.length>80)throw Error('プロジェクト名が不正です。');
     if(typeof prompt!=='string'||prompt.length>4000)throw Error('AIプロンプトが長すぎるか形式が不正です。');
+    if(typeof memo!=='string'||memo.length>4000)throw Error('根拠・メモが長すぎるか形式が不正です。');
     if(value.tasks.some(t=>t.sourceNotionPage===id))throw Error('この候補はすでにタスク登録されています。');
+    const mappedPriority=({high:'high',normal:'normal',low:'low','高':'high','中':'normal','通常':'normal','低':'low'})[priority]||'normal';
     const next=workspaceChange(value,'tasks',{
-      title:title.trim(),project,due:day,status:'todo',priority:'normal',
+      title:title.trim(),project,due:day,status:'todo',priority:mappedPriority,detail:memo.trim(),
       sourceNotionPage:id,sourceNotionUrl:url,aiRequest:prompt
     },'',uid);
     save(next);

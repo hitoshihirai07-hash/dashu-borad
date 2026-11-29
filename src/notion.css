@@ -51,13 +51,18 @@
 .notion-backlog-info{display:flex;gap:.55rem 1rem;align-items:center;flex-wrap:wrap}
 .notion-backlog-info strong{flex:1;min-width:200px;font-size:.92rem;overflow-wrap:anywhere;color:#2b5b40}
 .notion-backlog-info>span{font-size:.72rem;color:#386f4d;background:#e7f4e9;border-radius:8px;padding:.2rem .5rem}
+.notion-backlog-info>span.notion-backlog-priority{color:#6d5118;background:#f8f0d8}
 .notion-backlog-info>a{font-size:.76rem;text-decoration:underline}
+.notion-backlog-meta{margin:0;font-size:.78rem;color:#556f5d}
+.notion-backlog-memo{margin:0;padding:.55rem .7rem;background:#f4f9f5;border-radius:8px;font-size:.82rem;line-height:1.55;color:#355240;white-space:pre-wrap;overflow-wrap:anywhere}
 .notion-backlog-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.65rem}
 .notion-backlog-controls label{display:grid;gap:.3rem;font-size:.78rem;color:#526c5b;font-weight:650}
 .notion-backlog-controls input,.notion-backlog-controls select{min-height:40px;border:1px solid #b7d0be;border-radius:8px;padding:.45rem .6rem;background:#fff;color:#294c35;max-width:100%}
 .notion-backlog-controls select{min-width:160px}
 .notion-backlog-controls .button{min-height:40px;padding:.5rem .9rem}
-.notion-backlog-added{padding:.45rem .65rem;background:#f0f7f1;border-radius:8px;color:#477052;font-size:.8rem}
+.notion-backlog-added{padding:.5rem .7rem;background:#f0f7f1;border-radius:8px;color:#477052;font-size:.8rem;display:grid;gap:.45rem}
+.notion-backlog-added p{margin:0}
+.notion-backlog-error{color:#8c2d2d;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .notion-backlog-prompt{border:1px solid #d7e6da;border-radius:9px;background:#f5faf6;padding:.6rem .75rem;min-width:0}
 .notion-backlog-prompt summary{cursor:pointer;color:#286443;font-weight:650;font-size:.84rem}
 .notion-backlog-prompt-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:.65rem 0;padding:.75rem;background:#fff;border:1px solid #e1ebe3;border-radius:8px;font-size:.82rem;line-height:1.7;max-height:340px;overflow-y:auto}
