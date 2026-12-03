@@ -10,7 +10,14 @@ const revPriorities=Object.fromEntries(Object.entries(priorities).map(([a,b])=>[
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const plain=s=>{const value=String(s??'');return value?Array.from({length:Math.ceil(value.length/1800)},(_,i)=>({text:{content:value.slice(i*1800,(i+1)*1800)}})):[];};
 const text=p=>(p?.rich_text||p?.title||[]).map(x=>x.plain_text??x.text?.content??'').join('');
-const canonical=t=>({title:t.title,status:t.status,due:t.due||'',priority:t.priority||'normal',project:t.project||'',detail:t.detail||'',completedAt:t.completedAt||''});
+// Notion側「プロジェクト」のselect型を正とし、rich_text型も読み取れるようにする
+const selectText=p=>p?.type==='select'?(p.select?.name||''):(p?.select?.name??text(p));
+const projectProperty=(value,type='select')=>{
+ if(type==='rich_text')return {rich_text:plain(value||'')};
+ const name=String(value??'').trim();
+ return {select:name?{name}:null};
+};
+const canonical=t=>({title:t.title,status:t.status,due:t.due||'',priority:t.priority||'normal',project:String(t.project||'').trim(),detail:t.detail||'',completedAt:t.completedAt||''});
 const fingerprint=t=>JSON.stringify(canonical(t));
 const decode=p=>({
  id:text(p.properties?.['ダッシュボードID'])||'notion-'+p.id,
@@ -18,17 +25,17 @@ const decode=p=>({
  status:revLabels[p.properties?.['状態']?.status?.name]||'todo',
  due:p.properties?.['予定日']?.date?.start?.slice(0,10)||'',
  priority:revPriorities[p.properties?.['優先度']?.select?.name]||'normal',
- project:text(p.properties?.['プロジェクト']),
+ project:selectText(p.properties?.['プロジェクト']),
  detail:text(p.properties?.['詳細']),
  completedAt:p.properties?.['完了日時']?.date?.start||'',
  notionId:p.id,notionEdited:p.last_edited_time
 });
-const props=t=>({
+const props=(t,projectType='select')=>({
  'タスク名':{title:plain(t.title)},
  '状態':{status:{name:labels[t.status]||labels.todo}},
  '予定日':{date:t.due?{start:t.due}:null},
  '優先度':{select:{name:priorities[t.priority]||'通常'}},
- 'プロジェクト':{rich_text:plain(t.project||'')},
+ 'プロジェクト':projectProperty(t.project,projectType),
  '詳細':{rich_text:plain(t.detail||'')},
  '完了日時':{date:t.completedAt?{start:t.completedAt}:null},
  'ダッシュボードID':{rich_text:plain(t.id)}
@@ -47,7 +54,9 @@ async function list(env){
   const response=await notion(env,'data_sources/'+(env.NOTION_TASK_DATA_SOURCE_ID||TASK_DS)+'/query','POST',{page_size:100,...(cursor?{start_cursor:cursor}:{})});
   rows.push(...(response.results||[]));cursor=response.has_more?response.next_cursor:null;
   if(rows.length>10000)throw Error('Notion件数が上限を超えました');
- }while(cursor);return rows.filter(x=>!x.in_trash).map(decode);
+ }while(cursor);
+ const projectType=rows.find(x=>x.properties?.['プロジェクト']?.type)?.properties?.['プロジェクト']?.type==='rich_text'?'rich_text':'select';
+ return {items:rows.filter(x=>!x.in_trash).map(decode),projectType};
 }
 const freshTask=(r,at)=>({
  id:r.id,title:r.title,project:r.project,createdAt:at,updatedAt:at,
@@ -74,7 +83,7 @@ export async function onRequest({request,env}){
  const resolutions=(await request.json().catch(()=>({}))).resolutions||{};
  if(!resolutions||typeof resolutions!=='object'||Array.isArray(resolutions)||Object.entries(resolutions).some(([id,c])=>!id||id.length>160||!['local','notion'].includes(c)))return json({error:'解決方法が不正です。'},400);
  const updates=[],conflicts=[],newLinks={...links},now=new Date().toISOString();
- let remote;try{remote=await list(env);}catch(e){return json({error:e.message},502);}
+ let remote,projectType='select';try{({items:remote,projectType}=await list(env));}catch(e){return json({error:e.message},502);}
  const remoteById=new Map(remote.map(x=>[x.id,x]));
  const original=workspace.tasks;let tasks=[...original],changed=false;
  const deleted=new Set(workspace.deletedTaskIds);
@@ -93,7 +102,7 @@ export async function onRequest({request,env}){
   await notion(env,'pages/'+other.notionId,'PATCH',properties);
  };
  const create=async(local)=>{
-  const page=await notion(env,'pages','POST',{parent:{type:'data_source_id',data_source_id:env.NOTION_TASK_DATA_SOURCE_ID||TASK_DS},properties:props(local)});
+  const page=await notion(env,'pages','POST',{parent:{type:'data_source_id',data_source_id:env.NOTION_TASK_DATA_SOURCE_ID||TASK_DS},properties:props(local,projectType)});
   newLinks[local.id]={page:page.id,local:fingerprint(local),remote:fingerprint(local)};
   updates.push(local.title+'：Notionへ追加');
  };
@@ -121,16 +130,16 @@ export async function onRequest({request,env}){
    const rh=fingerprint(other);
    if(!previous){
     if(lh!==rh&&!choice){conflict(local.id,local.title,'初回の内容が異なります',local,other);continue;}
-    if(choice==='local'){await patch(other,{properties:props(local)});newLinks[local.id]={page:other.notionId,local:lh,remote:lh};updates.push(local.title+'：ときの記録を採用');continue;}
+    if(choice==='local'){await patch(other,{properties:props(local,projectType)});newLinks[local.id]={page:other.notionId,local:lh,remote:lh};updates.push(local.title+'：ときの記録を採用');continue;}
     if(choice==='notion'){const next=adopt(local,other);newLinks[local.id]={page:other.notionId,local:fingerprint(next),remote:rh};updates.push(local.title+'：Notionを採用');continue;}
     newLinks[local.id]={page:other.notionId,local:lh,remote:rh};continue;
    }
    if(lh===rh){newLinks[local.id]={page:other.notionId,local:lh,remote:rh};continue;}
-   if(choice==='local'){await patch(other,{properties:props(local)});newLinks[local.id]={page:other.notionId,local:lh,remote:lh};updates.push(local.title+'：ときの記録を採用');continue;}
+   if(choice==='local'){await patch(other,{properties:props(local,projectType)});newLinks[local.id]={page:other.notionId,local:lh,remote:lh};updates.push(local.title+'：ときの記録を採用');continue;}
    if(choice==='notion'){const next=adopt(local,other);newLinks[local.id]={page:other.notionId,local:fingerprint(next),remote:rh};updates.push(local.title+'：Notionを採用');continue;}
    const lc=lh!==previous.local,rc=rh!==previous.remote;
    if(!lc&&!rc)continue;
-   if(lc&&!rc){await patch(other,{properties:props(local)});newLinks[local.id]={page:other.notionId,local:lh,remote:lh};updates.push(local.title+'：Notionへ反映');continue;}
+   if(lc&&!rc){await patch(other,{properties:props(local,projectType)});newLinks[local.id]={page:other.notionId,local:lh,remote:lh};updates.push(local.title+'：Notionへ反映');continue;}
    if(rc&&!lc){
     if(local.repeat&&['waiting','someday'].includes(other.status)){conflict(local.id,local.title,'ルーチンの待機状態は手動確認',local,other);continue;}
     const next=adopt(local,other);newLinks[local.id]={page:other.notionId,local:fingerprint(next),remote:rh};updates.push(local.title+'：ときの記録へ反映');continue;
@@ -142,7 +151,7 @@ export async function onRequest({request,env}){
    if(fields.length){conflict(local.id,local.title,'両方で同じ項目が変更されています',local,other,fields);continue;}
    const merged={...right};for(const key of keys)if(left[key]!==baseLocal[key])merged[key]=left[key];
    if(local.repeat&&['waiting','someday'].includes(merged.status)){conflict(local.id,local.title,'ルーチンの待機状態は手動確認',local,other);continue;}
-   if(fingerprint(merged)!==rh)await patch(other,{properties:props(merged)});
+   if(fingerprint(merged)!==rh)await patch(other,{properties:props(merged,projectType)});
    const next=adopt(local,merged);newLinks[local.id]={page:other.notionId,local:fingerprint(next),remote:fingerprint(next)};
    updates.push(local.title+'：別項目の変更を自動統合');
   }
