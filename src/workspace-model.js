@@ -503,3 +503,92 @@ export function workspaceTaskSort(a,b,mode='default'){
   return Number(a.status==='done')-Number(b.status==='done')||Number(b.status==='doing')-Number(a.status==='doing')||
     Number(b.priority==='high')-Number(a.priority==='high')||Number(b.priority==='low')-Number(a.priority==='low')||byName();
 }
+
+
+// タスクに紐づく作業記録（時間記録優先、未記録時は既存の振り返り）から累計時間と前回記録を抽出する
+export function taskWorkSummary(taskId,records=[],reviews=[]){
+  if(!taskId)return {totalMinutes:0,sessionCount:0,latest:null};
+  const matched=(Array.isArray(records)?records:[])
+    .filter(r=>r&&!r.deleted&&r.taskId===taskId)
+    .sort((a,b)=>b.date.localeCompare(a.date)||(b.endTime||b.startTime||'').localeCompare(a.endTime||a.startTime||'')||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))||String(b.id||'').localeCompare(String(a.id||'')));
+  const totalMinutes=matched.reduce((sum,r)=>sum+(Number.isFinite(r.minutes)?r.minutes:0),0);
+  if(matched.length){
+    const last=matched[0];
+    return {
+      totalMinutes,
+      sessionCount:matched.length,
+      latest:{
+        source:'record',id:last.id,date:last.date,startTime:last.startTime||'',endTime:last.endTime||'',
+        minutes:last.minutes,outcome:last.outcome||'',did:last.note||'',issues:last.issues||'',nextAction:last.nextAction||''
+      }
+    };
+  }
+  const latestReview=(Array.isArray(reviews)?reviews:[])
+    .filter(r=>r&&r.taskId===taskId)
+    .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0];
+  if(!latestReview)return {totalMinutes:0,sessionCount:0,latest:null};
+  return {
+    totalMinutes:0,
+    sessionCount:0,
+    latest:{
+      source:'review',id:latestReview.id,date:String(latestReview.createdAt||'').slice(0,10),
+      startTime:'',endTime:'',minutes:0,outcome:'',
+      did:latestReview.outcome||'',issues:latestReview.issues||'',nextAction:latestReview.nextAction||''
+    }
+  };
+}
+
+// ジャビス（ChatGPT Dots）向け定型プロンプト定義
+export const JARVIS_PROMPT_TYPES = Object.freeze([
+  {id:'next_action', label:'次回作業の提案'},
+  {id:'project_progress', label:'プロジェクトの進捗確認'},
+  {id:'unfinished_check', label:'未完了タスク・作業漏れの確認'},
+  {id:'improvement_plan', label:'プロジェクトの改善案作成'},
+  {id:'note_support', label:'note制作支援'},
+  {id:'implementation_prompt', label:'Antigravity・Codex向け実装プロンプトの作成'}
+]);
+
+// 対象期間キーを表示文字列へ変換する
+export function jarvisPeriodLabel(period,today=''){
+  if(!period||period==='all')return '';
+  const base=validDay(today)?today:fromUTC(new Date());
+  if(period==='today')return `今日（${base}）`;
+  if(period==='last7'){
+    const d=toUTC(base);d.setUTCDate(d.getUTCDate()-6);
+    return `直近7日間（${fromUTC(d)}〜${base}）`;
+  }
+  if(period==='this_month')return `今月（${base.slice(0,7)}）`;
+  return String(period).trim();
+}
+
+// プロジェクト・タスク・期間を反映したジャビス用プロンプトを生成する（外部送信はしない）
+export function buildJarvisPrompt({type='next_action',project='',task=null,period='',today=''}={}){
+  const spec=JARVIS_PROMPT_TYPES.find(item=>item.id===type)||JARVIS_PROMPT_TYPES[0];
+  const targetProject=String(project||task?.project||'').trim();
+  const targetTask=task&&typeof task==='object'?String(task.title||'').trim():String(task||'').trim();
+  const periodText=jarvisPeriodLabel(period,today);
+  const extras={
+    next_action:'特に、直近の作業記録と「次回やること」を踏まえて、次に着手すべき具体的な作業を優先度順に提案してください。',
+    project_progress:'完了済みタスク・進行中タスク・未着手タスク・累計作業時間と最新の作業記録を整理し、現在の到達点と滞留している作業を明確にしてください。',
+    unfinished_check:'未完了タスク、期限超過・日付未定のタスク、途中のまま継続になっている作業記録や引き継ぎ漏れがないか洗い出し、確認すべき項目を優先度順に整理してください。',
+    improvement_plan:'過去の作業記録に残された「気づき・課題」と完了済み作業を踏まえ、既存作業と重複しない改善案を作成してください。',
+    note_support:'これまでの作業記録・気づき・課題・完了済みタスクの中から、note記事のテーマ候補、構成案、実体験として書けるポイントを整理してください。',
+    implementation_prompt:'対象プロジェクトや対象タスクの経緯・気づき・課題・次回やることを踏まえ、AntigravityまたはCodexにそのまま渡せる実装依頼プロンプト案（目的・調査ポイント・要件・検証項目）を作成してください。'
+  };
+  const header=[`【依頼内容】${spec.label}`];
+  if(targetProject)header.push(`【対象プロジェクト】${targetProject}`);
+  if(targetTask)header.push(`【対象タスク】${targetTask}`);
+  if(periodText)header.push(`【対象期間】${periodText}`);
+  return [
+    header.join('\n'),
+    '',
+    'Notionの「ときの記録 連携タスクDB」を優先的に確認し、対象プロジェクトの完了済みタスク、未完了タスク、作業記録、次回やることを整理してください。必要に応じてGitHubや関連する既存のNotionデータベースも確認してください。',
+    '',
+    '過去に完了した作業と重複しないように、現在の進捗、残っている課題、次に実施すべき作業を提案してください。',
+    extras[spec.id]||'',
+    '',
+    '提案には必要性、期待効果、優先度を含めてください。情報が確認できない場合は不明としてください。',
+    '',
+    '私の承認なしにタスクの登録・編集・完了処理、Notionの変更、開発、実装を行わないでください。'
+  ].filter((line,idx,arr)=>!(line===''&&arr[idx-1]==='')).join('\n').trim();
+}

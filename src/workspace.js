@@ -1,10 +1,11 @@
-import {WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort} from './workspace-model.js';
+import {WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
 
-export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted}){
+export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
   let value=workspaceFresh(),error='',filter='',search='',taskView='pending',quickSearch='',quickEditId='',pendingQuickNoteId='',formType='tasks',formId='';
   const expandedTaskGroups=new Set(),expandedTaskRows=new Set(),expandedDetailTasks=new Set();
   let taskFocus='overview',mobileTaskDetail=false,taskSort='default';
   let taskListPosition=0, projectListPosition=0, projectTab='work', taskOptionsOpen=false;
+  let jarvisType='next_action', jarvisPeriod='last7';
   const states=[['pending','未完了'],['all','すべて'],['todo','未着手'],['doing','進行中'],['waiting','待機中'],['someday','いつかやる'],['done','完了済み']];
   const ranges=[['overview','全体'],['today','今日'],['upcoming','今後'],['undated','日付未定'],['overdue','期限超過']];
   const options=(items,current)=>items.map(([id,label])=>`<option value="${id}" ${current===id?'selected':''}>${label}</option>`).join('');
@@ -114,14 +115,49 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast('コピーしました。'),()=>{try{fallback();}catch(e){toast(e.message);}});
     else fallback();
   }
+  function jarvisPromptPanel({project='',task=null}={}){
+    const periods=[['all','指定なし'],['today','今日'],['last7','直近7日間'],['this_month','今月']];
+    const preview=buildJarvisPrompt({type:jarvisType,project,task,period:jarvisPeriod,today:localDate()});
+    return `<section class="work-detail-section work-jarvis-section" aria-label="ジャビス用プロンプト">
+      <div class="work-section-head"><h3>ジャビス用プロンプト</h3><small>コピーしてChatGPT Dotsへ貼り付け</small></div>
+      <div class="work-copy-controls">
+        <label>プロンプトの種類<select data-jarvis-type="1">${JARVIS_PROMPT_TYPES.map(item=>`<option value="${esc(item.id)}" ${jarvisType===item.id?'selected':''}>${esc(item.label)}</option>`).join('')}</select></label>
+        <label>対象期間<select data-jarvis-period="1">${periods.map(([id,label])=>`<option value="${id}" ${jarvisPeriod===id?'selected':''}>${label}</option>`).join('')}</select></label>
+      </div>
+      <div class="workspace-actions">
+        <button type="button" class="button primary" data-workspace-jarvis-copy="${esc(project)}" data-task-id="${esc(task?.id||'')}">${icon('copy')}ジャビス用プロンプトをコピー</button>
+      </div>
+      <details class="work-jarvis-preview"><summary>生成されるプロンプトを確認</summary><pre class="work-jarvis-text">${esc(preview)}</pre></details>
+    </section>`;
+  }
+  function handoffCard(summary){
+    const last=summary.latest;
+    if(!last)return '';
+    const span=last.startTime||last.endTime?`（${esc(last.startTime||'')}${last.startTime&&last.endTime?'〜':''}${esc(last.endTime||'')}）`:'';
+    const outcomeText=last.outcome==='done'?'タスク完了':last.outcome==='continue'?'継続':'';
+    return `<section class="work-detail-section work-handoff-card" aria-label="前回の作業引き継ぎ">
+      <div class="work-section-head"><h3>前回の作業引き継ぎ</h3><small>${esc(last.date)}${span}${last.minutes>0?' ・ '+timeText(last.minutes):''}${outcomeText?' ・ '+outcomeText:''}</small></div>
+      <dl class="work-handoff-list">
+        ${last.did?`<div><dt>前回やったこと</dt><dd>${clean(last.did)}</dd></div>`:''}
+        ${last.issues?`<div><dt>気づき・課題</dt><dd>${clean(last.issues)}</dd></div>`:''}
+        ${last.nextAction?`<div class="work-handoff-next"><dt>次回やること</dt><dd>${clean(last.nextAction)}</dd></div>`:''}
+      </dl>
+      ${!last.did&&!last.issues&&!last.nextAction?'<p class="muted">前回は時間のみ記録されています。</p>':''}
+    </section>`;
+  }
   function detailTask(t,showProjectOverdue=false){
-    const records=timeEntries('',t.id),minutes=records.reduce((s,r)=>s+r.minutes,0),progress=workspaceTaskProgress(t);
+    const records=timeEntries('',t.id),summary=taskWorkSummary(t.id,getTimeRecords(),value.reviews),minutes=summary.totalMinutes,progress=workspaceTaskProgress(t);
+    const activeTimer=workTimer?.get?.(),isTimingThis=activeTimer?.taskId===t.id;
     const overdue=showProjectOverdue&&t.due&&t.due<localDate()&&!['done','waiting','someday'].includes(t.status);
+    const timerButtons=workTimer?(isTimingThis
+      ?`${activeTimer.paused?`<button type="button" class="button secondary" data-workspace-work-resume="${esc(t.id)}">再開</button>`:`<button type="button" class="button secondary" data-workspace-work-pause="${esc(t.id)}">一時停止</button>`}<button type="button" class="button primary" data-workspace-work-finish="${esc(t.id)}">作業を終了</button>`
+      :(t.status!=='done'?`<button type="button" class="button primary" data-workspace-work-start="${esc(t.id)}">作業を開始</button>`:'')):'';
     return `<section class="panel work-detail" aria-label="タスク詳細">
       <div class="work-detail-head"><div><span class="work-eyebrow">タスク詳細</span><h2>${esc(t.title)}</h2><p class="workspace-meta">${esc(t.project||'未分類')} ・ ${dated(t)}${timeLabel(t)} ・ ${completedLabel(t)}${t.stage?' ・ '+esc(t.stage):''}</p></div><div class="workspace-actions"><button type="button" class="button secondary work-edit" data-workspace-edit="tasks:${esc(t.id)}">編集</button><button type="button" class="button secondary" data-workspace-delete="tasks:${esc(t.id)}">削除</button></div></div>
       <details class="work-inline-date"><summary>日付変更</summary><div class="work-inline-date-fields"><input type="date" value="${esc(t.due)}" aria-label="予定日"><button class="button secondary" data-workspace-inline-date="${esc(t.id)}">変更</button></div></details>
       <label>状態 <select data-workspace-status="${esc(t.id)}">${options(states.slice(2),t.status)}</select></label>
-      <div class="work-task-quick"><div><strong>${progress.total?'次にやる作業':'最初の一手'}</strong><p>${progress.next?clean(progress.next):progress.total?'すべてチェック済み':'未設定'}${progress.total?` <small>（${progress.done}/${progress.total}件）</small>`:''}</p>${t.estimateMinutes!=null?`<p class="workspace-meta">見積 ${t.estimateMinutes}分 ・ 実績 ${minutes}分</p>`:''}</div><div class="work-task-quick-buttons">${t.assignee==='ai'?`<button type="button" class="button secondary" data-workspace-task-copy="${esc(t.id)}">依頼文をコピー</button>`:''}<button type="button" class="button primary" data-workspace-record="${esc(t.id)}">時間を記録</button>${minutes>0?`<span class="work-time-tag">記録済 ${timeText(minutes)}</span>`:''}</div></div>
+      <div class="work-task-quick"><div><strong>${progress.total?'次にやる作業':'最初の一手'}</strong><p>${progress.next?clean(progress.next):progress.total?'すべてチェック済み':'未設定'}${progress.total?` <small>（${progress.done}/${progress.total}件）</small>`:''}</p>${t.estimateMinutes!=null||minutes>0?`<p class="workspace-meta">${t.estimateMinutes!=null?`見積 ${t.estimateMinutes}分 ・ `:''}累計 ${minutes}分${summary.sessionCount?`（${summary.sessionCount}回）`:''}</p>`:''}</div><div class="work-task-quick-buttons">${timerButtons}${t.assignee==='ai'?`<button type="button" class="button secondary" data-workspace-task-copy="${esc(t.id)}">依頼文をコピー</button>`:''}<button type="button" class="button ${timerButtons?'secondary':'primary'}" data-workspace-record="${esc(t.id)}">時間を記録</button>${minutes>0?`<span class="work-time-tag">記録済 ${timeText(minutes)}</span>`:''}</div></div>
+      ${handoffCard(summary)}
       ${t.steps.length?`<section class="work-detail-section"><h3>作業チェックリスト <small>${t.steps.filter(s=>s.done).length}/${t.steps.length}</small></h3><div class="work-step-list">${t.steps.map((s,i)=>`<label class="work-step"><input type="checkbox" data-workspace-step="${esc(t.id)}" data-index="${i}" ${s.done?'checked':''} ${t.status==='done'?'disabled':''}><span class="${s.done?'checked':''}">${esc(s.text)}</span></label>`).join('')}</div></section>`:''}
       ${overdue?`<aside class="work-overdue-notice" role="status"><strong>このタスクは期限を${daysLate(t.due,localDate())}日過ぎています</strong><p>予定日は自動変更されません。必要なら変更してください。</p>${overdueActions(t)}</aside>`:''}
       ${t.sourceNotionPage?`<div class="work-task-origin">${/docs\.google\.com\/spreadsheets/i.test(t.sourceNotionUrl)?`スプレッドシートの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元のシートを開く</a>`:`Notionの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元ページを開く</a>`}</div>`:''}
@@ -146,16 +182,22 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       ${t.status!=='done'?`<div class="workspace-actions"><button type="button" class="button secondary" data-workspace-save-template="${esc(t.id)}">このタスクをテンプレートに保存</button></div>`:''}
       ${t.routineId?`<section class="work-detail-section"><h3>同じルーチンの履歴</h3><p class="muted">完了 ${value.tasks.filter(x=>x.routineId===t.routineId&&x.status==='done'&&!x.skipped).length}回 ・ スキップ ${value.tasks.filter(x=>x.routineId===t.routineId&&x.skipped).length}回</p></section>`:''}
       ${value.prompts.filter(p=>p.project===t.project).length?`<section class="work-detail-section"><h3>このプロジェクトのプロンプト</h3>${[...value.prompts.filter(p=>p.project===t.project)].sort((a,b)=>Number(b.pinned)-Number(a.pinned)).map(p=>`<div class="work-linked-prompt"><span>${p.pinned?'★ ':''}${esc(p.title)}</span><button type="button" class="button secondary" data-workspace-copy="${esc(p.id)}">コピー</button></div>`).join('')}</section>`:''}
+      ${jarvisPromptPanel({project:t.project,task:t})}
       ${t.assignee==='ai'?copyPanel(t.project,t.id):''}
       ${reviewHistory(t.project,t.id)}
       <form class="work-note-form" data-workspace-save-note="tasks" data-id="${esc(t.id)}"><label for="work-task-note">タスクメモ</label><p class="muted">作業途中の気づきや次にやることを残せます。</p><textarea id="work-task-note" name="memo" rows="6" maxlength="10000" placeholder="このタスクについてのメモ">${esc(t.memo||'')}</textarea><button class="button primary" type="submit">メモを保存</button></form>
-      <section class="work-detail-section"><div class="work-section-head"><h3>自分の作業記録：${timeText(minutes)}</h3><button type="button" class="button secondary" data-workspace-record="${esc(t.id)}">時間を記録</button></div>${recordHistory(records)}</section>
+      <section class="work-detail-section"><div class="work-section-head"><h3>自分の作業記録：${timeText(minutes)}${summary.sessionCount?`（${summary.sessionCount}回）`:''}</h3><button type="button" class="button secondary" data-workspace-record="${esc(t.id)}">時間を記録</button></div>${recordHistory(records)}</section>
       </div></details>
     </section>`;
   }
   function recordHistory(records){
     if(!records.length)return '<p class="muted">記録はまだありません。</p>';
-    return `<ul class="work-record-list">${[...records].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10).map(r=>`<li><span>${esc(r.date)} ・ ${esc(r.activity)}</span><strong>${timeText(r.minutes)}</strong>${r.note?`<small>${clean(r.note)}</small>`:''}</li>`).join('')}</ul>`;
+    const sorted=[...records].sort((a,b)=>b.date.localeCompare(a.date)||(b.endTime||b.startTime||'').localeCompare(a.endTime||a.startTime||'')||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+    return `<ul class="work-record-list">${sorted.slice(0,10).map(r=>{
+      const clock=r.startTime||r.endTime?` ${esc(r.startTime||'')}${r.startTime&&r.endTime?'〜':''}${esc(r.endTime||'')}`:'';
+      const outcome=r.outcome==='done'?'・完了':r.outcome==='continue'?'・継続':'';
+      return `<li><span>${esc(r.date)}${clock} ・ ${esc(r.activity)}${outcome}</span><strong>${timeText(r.minutes)}</strong>${r.note?`<small>${clean(r.note)}</small>`:''}${r.issues?`<small>気づき・課題：${clean(r.issues)}</small>`:''}${r.nextAction?`<small>次回やること：${clean(r.nextAction)}</small>`:''}</li>`;
+    }).join('')}</ul>`;
   }
   function detailProject(project){
     const p=value.projects.find(x=>x.title===project),records=timeEntries(project),minutes=records.reduce((s,r)=>s+r.minutes,0);
@@ -167,6 +209,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       ${stats.stages.length?`<section class="work-detail-section"><h3>作業段階</h3><p class="muted">段階ごとの完了数は、関連付けたタスクから自動計算されます。</p><div class="work-stage-list">${stats.stages.map((stage,i)=>`<div class="work-stage-item"><div class="work-stage-top"><strong>${i+1}. ${esc(stage.title)}</strong><span>${stage.total?stage.done+'/'+stage.total+'件完了':'タスク未設定'}</span></div>${progressBar(stage.done,stage.total)}<button type="button" class="button secondary" data-workspace-add-stage-task="${esc(stage.title)}" data-project="${esc(project)}">この段階にタスクを追加</button></div>`).join('')}</div>${stats.unassigned?`<p class="muted">段階未設定のタスク：${stats.unassigned}件（既存タスクも編集して関連付けできます）</p>`:''}</section>`:''}
       </details>${p?.description?`<section class="work-detail-section"><h3>概要</h3><p class="work-long-text">${clean(p.description)}</p></section>`:''}
       <section class="work-detail-section"><div class="work-section-head"><h3>プロジェクト別プロンプト</h3><button type="button" class="button secondary" data-workspace-new-prompt="${esc(project)}">追加</button></div>${value.prompts.filter(x=>x.project===project).length?[...value.prompts.filter(x=>x.project===project)].sort((a,b)=>Number(b.pinned)-Number(a.pinned)).map(x=>`<div class="work-linked-prompt"><span>${x.pinned?'★ ':''}${esc(x.title)}</span><button type="button" class="button secondary" data-workspace-copy="${esc(x.id)}">コピー</button><button type="button" class="button secondary" data-workspace-edit="prompts:${esc(x.id)}">編集</button></div>`).join(''):'<p class="muted">まだプロンプトはありません。</p>'}</section>
+      ${jarvisPromptPanel({project})}
       ${copyPanel(project)}
 
       <form class="work-note-form" data-workspace-save-note="projects" data-project="${esc(project)}"><label for="work-project-note">プロジェクトメモ</label><p class="muted">目的・更新方針・今後の予定など。</p><textarea id="work-project-note" name="memo" rows="7" maxlength="10000" placeholder="このプロジェクトで覚えておきたいこと">${esc(p?.memo||'')}</textarea><button class="button primary" type="submit">メモを保存</button></form>
@@ -461,6 +504,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     const options=[...new Set([...names(),...value.prompts.map(p=>p.project).filter(Boolean)])];
     return `<header class="page-heading"><div><h1>プロジェクト別プロンプト</h1><p>指示文を登録して、必要なときにコピーするだけ。AIとの接続設定は不要です。</p></div><button type="button" class="button primary" data-workspace-new="prompts">${icon('plus')}プロンプト追加</button></header>
       <div class="workspace-filter"><label>プロジェクト<select id="workspace-prompt-filter"><option value="">すべて</option>${options.map(n=>`<option value="${esc(n)}" ${promptFilter===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label></div>
+      <section class="panel">${jarvisPromptPanel({project:promptFilter})}</section>
       <div class="workspace-cards">${matches.map(p=>`<section class="panel workspace-memo"><div class="panel-heading"><h2>${p.pinned?'★ ':''}${esc(p.title)}</h2><div class="workspace-inline"><button type="button" class="icon-button" data-workspace-edit="prompts:${esc(p.id)}" aria-label="編集">${icon('edit')}</button><button type="button" class="icon-button" data-workspace-delete="prompts:${esc(p.id)}" aria-label="削除">${icon('trash')}</button></div></div><div class="workspace-meta">${esc(p.project||'未分類')} ${p.category?'・ '+esc(p.category):''}</div><p class="workspace-body">${clean(p.body)}</p><div class="workspace-actions"><button type="button" class="button secondary" data-workspace-copy="${esc(p.id)}">プロンプトをコピー</button><button type="button" class="button secondary" data-workspace-pin="${esc(p.id)}">${p.pinned?'固定を解除':'上部に固定'}</button></div></section>`).join('')||'<section class="panel"><p class="muted">このプロジェクトのプロンプトはまだありません。</p></section>'}</div>`;
   }
   function templates(){
@@ -696,6 +740,18 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       if(button.dataset.workspaceNewTask!==undefined){open('tasks','',{project:button.dataset.workspaceNewTask});return true;}
       if(button.dataset.workspaceAddStageTask!==undefined){open('tasks','',{project:button.dataset.project,stage:button.dataset.workspaceAddStageTask});return true;}
       if(button.dataset.workspaceSetupProject!==undefined){open('projects','',{title:button.dataset.workspaceSetupProject});return true;}
+      if(button.dataset.workspaceWorkStart){workTimer?.start?.(button.dataset.workspaceWorkStart);return true;}
+      if(button.dataset.workspaceWorkPause){workTimer?.pause?.();return true;}
+      if(button.dataset.workspaceWorkResume){workTimer?.resume?.();return true;}
+      if(button.dataset.workspaceWorkFinish){workTimer?.finish?.();return true;}
+      if(button.dataset.workspaceJarvisCopy!==undefined){
+        const container=button.closest?.('.work-jarvis-section');
+        const type=container?.querySelector?.('[data-jarvis-type]')?.value||jarvisType;
+        const period=container?.querySelector?.('[data-jarvis-period]')?.value||jarvisPeriod;
+        const task=button.dataset.taskId?visibleTask(button.dataset.taskId):null;
+        copyText(buildJarvisPrompt({type,project:button.dataset.workspaceJarvisCopy,task,period,today:localDate()}));
+        return true;
+      }
       if(button.dataset.workspaceCopyContext!==undefined){
         const container=button.closest?.('.work-copy-section'),promptId=container?.querySelector?.('[data-work-copy-prompt]')?.value||'',linkId=container?.querySelector?.('[data-work-copy-link]')?.value||'',taskId=button.dataset.taskId||container?.querySelector?.('[data-work-copy-task]')?.value||'',instruction=container?.querySelector?.('[data-work-copy-instruction]')?.value||'';
         copyText(buildWorkspaceRequest({workspace:value,project:button.dataset.workspaceCopyContext,taskId,promptId,linkId,instruction}));return true;
@@ -776,6 +832,8 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||formatDay(new Date(date+'T12:00:00'))!==date||date<'1900-01-01'||date>'2200-12-31'){toast('正しい日付を指定してください。');return true;}
       actionDate=date;actionView='date';render();return true;
     }
+    if(target.dataset?.jarvisType){jarvisType=target.value;render();return true;}
+    if(target.dataset?.jarvisPeriod){jarvisPeriod=target.value;render();return true;}
     if(target.id==='workspace-prompt-filter'){promptFilter=target.value;render();return true;}
     if(target.dataset?.workspaceCalendarFilter){calendarFlags[target.dataset.workspaceCalendarFilter]=target.checked;render();return true;}
     if(target.id==='workspace-project-name' || (target.name==='project'&&target.closest?.('#workspace-form'))){updateStageOptions();return true;}
@@ -919,5 +977,17 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       toast('メモを保存しました。');
     }catch(e){toast(e.message);}
   });
-  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
+  function startTaskWork(taskId){
+    const t=visibleTask(taskId);
+    if(!t||t.status!=='todo')return;
+    save(workspaceSetTaskStatus(value,t.id,'doing',localDate(),uid));
+  }
+  function completeTaskSilently(taskId){
+    const t=visibleTask(taskId);
+    if(!t||t.status==='done')return;
+    const next=workspaceSetTaskStatus(value,t.id,'done',localDate(),uid);
+    if(t.repeat)selectedTask=next.tasks.find(x=>x.routineId===(t.routineId||t.id)&&x.status!=='done')?.id||'';
+    save(next);
+  }
+  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
 }

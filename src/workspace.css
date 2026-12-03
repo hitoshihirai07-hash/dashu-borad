@@ -829,3 +829,15 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .home-stage-work .home-links-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;overflow:visible}
 .home-stage-work .home-links .home-link-tile {min-height:44px;padding:8px 10px;font-size:14px;line-height:1.45}
 .home-links .home-link-label {white-space:normal;overflow-wrap:anywhere}
+
+.work-handoff-card{background:#f5faf7;border:1px solid #d5e6dc;border-radius:10px;padding:12px 14px;margin:12px 0}
+.work-handoff-card h3{font-size:14px;color:var(--green)}
+.work-handoff-list{margin:8px 0 0;display:grid;gap:6px}
+.work-handoff-list>div{display:grid;gap:2px}
+.work-handoff-list dt{font-size:11px;font-weight:700;color:var(--muted)}
+.work-handoff-list dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.work-handoff-next dd{color:#173d32;font-weight:600}
+.work-jarvis-section{margin-top:14px}
+.work-jarvis-preview{margin-top:10px}
+.work-jarvis-preview summary{cursor:pointer;font-size:12px;color:var(--green);font-weight:600}
+.work-jarvis-text{margin:8px 0 0;padding:10px 12px;background:#f6faf8;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:12px;line-height:1.6;color:#204538}

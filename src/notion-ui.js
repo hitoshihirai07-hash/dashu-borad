@@ -28,7 +28,8 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
    let verified={updated:[],conflicts:[],changed:false};
    if(Object.keys(resolutions).length&&!(result.conflicts||[]).length)verified=await api('/api/notion/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
    changes=[...(result.updated||[]),...(verified.updated||[])];conflicts=[...(result.conflicts||[]),...(verified.conflicts||[])];
-   message=`同期確認完了：反映 ${changes.length}件、要確認 ${conflicts.length}件`;
+   const remaining=Number(verified.remainingWorkSyncCount??result.remainingWorkSyncCount)||0;
+   message=`同期確認完了：反映 ${changes.length}件、要確認 ${conflicts.length}件`+(remaining?`（作業記録の未反映 残り${remaining}件。続けて同期を押してください）`:'');
    await cloud.refresh();
    syncStatus=message;toast(message);
   }catch(e){syncStatus=message=e.message;toast(message);}

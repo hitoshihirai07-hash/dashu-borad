@@ -18,8 +18,103 @@ try{const raw=localStorage.getItem(KEY);if(raw)data=validate(JSON.parse(raw));}c
 let selectedField='all',breakdownKey='project',inputDefaults={field:'プロ野球',projects:{}};
 try{const stored=JSON.parse(localStorage.getItem('toki-input-defaults-v2'));if(stored&&Object.hasOwn(FIELD_PRESETS,stored.field)&&stored.projects&&typeof stored.projects==='object')inputDefaults=stored;}catch{}
 function fieldTabs(){return `<div class="segmented field-tabs" role="group" aria-label="分野で表示切替">${[['all','全体'],['プロ野球','プロ野球']].map(([value,label])=>`<button data-field="${value}" class="${selectedField===value?'active':''}" aria-pressed="${selectedField===value}">${label}</button>`).join('')}</div>`;}
-function updateRecordAiHint(){const id=$('#record-form')?.elements?.taskId?.value,task=workspace.get().tasks.find(t=>t.id===id),hint=$('#record-ai-note');if(hint)hint.hidden=task?.assignee!=='ai';}
-function updateTaskCandidates(taskId=''){const f=$('#record-form');if(!f?.elements?.taskId)return;const project=f.elements.project.value;const items=workspace.get().tasks.filter(t=>project?(t.project===project||t.id===taskId):(t.status!=='done'||t.id===taskId));f.elements.taskId.innerHTML='<option value="">タスク指定なし</option>'+items.map(t=>`<option value="${escapeHTML(t.id)}" ${t.id===taskId?'selected':''}>${escapeHTML(t.title)}${t.status==='done'?'【完了】':''}${t.project?'（'+escapeHTML(t.project)+'）':''}</option>`).join('');updateRecordAiHint();}
+const WORK_TIMER_KEY='toki-active-work-v1';
+let workTimerState=null,workTimerInterval=null,pendingTimerFinish=false,pendingCompletionTimer=null;
+const clockText=(d=new Date())=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+const parseClockMinutes=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v||'')?Number(v.slice(0,2))*60+Number(v.slice(3)):null;
+const elapsedTimerMs=(s,now=Date.now())=>!s?0:(Number(s.accumulatedMs)||0)+(s.paused||!s.resumedAt?0:Math.max(0,now-s.resumedAt));
+const formatTimerClock=ms=>{const sec=Math.max(0,Math.floor(ms/1000)),h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;return h>0?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;};
+function loadWorkTimer(){
+  try{
+    const raw=localStorage.getItem(WORK_TIMER_KEY);if(!raw)return null;
+    const parsed=JSON.parse(raw);
+    if(!parsed||typeof parsed.taskId!=='string'||!parsed.taskId||!validDate(parsed.startedDate))return null;
+    return {
+      taskId:parsed.taskId,title:String(parsed.title||''),project:String(parsed.project||''),
+      startedDate:parsed.startedDate,startTime:parseClockMinutes(parsed.startTime)!==null?parsed.startTime:'',
+      accumulatedMs:Math.max(0,Number(parsed.accumulatedMs)||0),
+      resumedAt:Number.isFinite(parsed.resumedAt)?parsed.resumedAt:null,paused:!!parsed.paused
+    };
+  }catch{return null;}
+}
+function saveWorkTimer(next){
+  workTimerState=next;
+  try{
+    if(next)localStorage.setItem(WORK_TIMER_KEY,JSON.stringify(next));
+    else if(typeof localStorage.removeItem==='function')localStorage.removeItem(WORK_TIMER_KEY);
+    else localStorage.setItem(WORK_TIMER_KEY,'');
+  }catch{/* ローカル保存不可時はメモリ上のみ維持 */}
+  syncTimerTicker();renderWorkTimerBar();
+}
+function syncTimerTicker(){
+  if(workTimerInterval&&typeof clearInterval==='function'){clearInterval(workTimerInterval);workTimerInterval=null;}
+  if(workTimerState&&!workTimerState.paused&&typeof setInterval==='function'){
+    workTimerInterval=setInterval(()=>{
+      const node=$('#work-timer-elapsed');
+      if(node&&workTimerState)node.textContent=formatTimerClock(elapsedTimerMs(workTimerState));
+    },1000);
+  }
+}
+function renderWorkTimerBar(){
+  const bar=$('#work-timer-bar');if(!bar)return;
+  if(!workTimerState){bar.hidden=true;bar.innerHTML='';return;}
+  const task=workspace.get().tasks.find(t=>t.id===workTimerState.taskId);
+  const title=task?.title||workTimerState.title||'作業中';
+  bar.hidden=false;
+  bar.innerHTML=`<div class="work-timer-inner"><div class="work-timer-info"><span class="work-timer-badge ${workTimerState.paused?'is-paused':''}">${workTimerState.paused?'一時停止中':'計測中'}</span><button type="button" class="text-button work-timer-title" data-workspace-select-task="${escapeHTML(workTimerState.taskId)}">${escapeHTML(title)}</button><span class="work-timer-meta">開始 ${escapeHTML(workTimerState.startTime||'--:--')} ・ <strong id="work-timer-elapsed">${formatTimerClock(elapsedTimerMs(workTimerState))}</strong></span></div><div class="work-timer-actions">${workTimerState.paused?'<button type="button" class="button secondary" data-work-timer="resume">再開</button>':'<button type="button" class="button secondary" data-work-timer="pause">一時停止</button>'}<button type="button" class="button primary" data-work-timer="finish">作業を終了</button><button type="button" class="text-button" data-work-timer="discard">破棄</button></div></div>`;
+}
+function startWorkTimer(taskId){
+  const task=workspace.get().tasks.find(t=>t.id===taskId);
+  if(!task)throw Error('タスクが見つかりません。');
+  if(workTimerState&&workTimerState.taskId!==taskId)throw Error('別のタスクを計測中です。先に現在の作業を終了または破棄してください。');
+  if(workTimerState&&workTimerState.taskId===taskId){
+    if(workTimerState.paused)resumeWorkTimer();
+    return;
+  }
+  if(task.status==='todo')workspace.startTaskWork(task.id);
+  saveWorkTimer({taskId:task.id,title:task.title,project:task.project||'',startedDate:localDate(),startTime:clockText(),accumulatedMs:0,resumedAt:Date.now(),paused:false});
+  render();toast(`「${task.title}」の作業を開始しました。`);
+}
+function pauseWorkTimer(){
+  if(!workTimerState||workTimerState.paused)return;
+  saveWorkTimer({...workTimerState,accumulatedMs:elapsedTimerMs(workTimerState),resumedAt:null,paused:true});
+  render();toast('作業計測を一時停止しました。');
+}
+function resumeWorkTimer(){
+  if(!workTimerState||!workTimerState.paused)return;
+  saveWorkTimer({...workTimerState,resumedAt:Date.now(),paused:false});
+  render();toast('作業計測を再開しました。');
+}
+function finishWorkTimer(){
+  if(!workTimerState)return;
+  const elapsed=elapsedTimerMs(workTimerState);
+  if(!workTimerState.paused)saveWorkTimer({...workTimerState,accumulatedMs:elapsed,resumedAt:null,paused:true});
+  const s=workTimerState,task=workspace.get().tasks.find(t=>t.id===s.taskId);
+  const minutes=Math.max(1,Math.min(1440,Math.round(elapsed/60000)));
+  openRecord('',{
+    date:s.startedDate,project:task?.project||s.project,taskId:task?.id||'',
+    activity:(task?.title||s.title||'').slice(0,80),minutes,
+    startTime:s.startTime,endTime:clockText(),
+    outcome:task?.status==='done'?'done':'continue',fromTimer:true
+  });
+}
+function discardWorkTimer(){
+  if(!workTimerState)return;
+  if(typeof confirm==='function'&&!confirm('計測中の作業時間を破棄しますか？タスク自体は削除されません。'))return;
+  saveWorkTimer(null);pendingTimerFinish=false;render();toast('計測を破棄しました。');
+}
+const workTimerApi={get:()=>workTimerState,start:startWorkTimer,pause:pauseWorkTimer,resume:resumeWorkTimer,finish:finishWorkTimer,discard:discardWorkTimer};
+function updateRecordAiHint(){
+  const f=$('#record-form'),id=f?.elements?.taskId?.value,task=workspace.get().tasks.find(t=>t.id===id),hint=$('#record-ai-note');
+  if(hint)hint.hidden=task?.assignee!=='ai';
+  const wrap=$('#record-outcome-wrap'),outcomeField=f?.elements?.outcome,outcomeHint=$('#record-outcome-hint');
+  if(wrap){
+    wrap.hidden=!id;
+    if(id&&outcomeField&&!outcomeField.value&&!editing)outcomeField.value=task?.status==='done'?'done':'continue';
+    if(outcomeHint)outcomeHint.textContent=task?.status==='done'?'このタスクはすでに完了しています。作業記録を追加保存します。':'「作業終了して継続」を選ぶと、タスクは未完了のまま今回の記録だけ保存します。';
+  }
+}
+function updateTaskCandidates(taskId=''){const f=$('#record-form');if(!f?.elements?.taskId)return;const project=f.elements.project.value;const items=workspace.get().tasks.filter(t=>project?(t.project===project||t.id===taskId):(t.status!=='done'||t.id===taskId));f.elements.taskId.innerHTML='<option value="">タスク指定なし</option>'+items.map(t=>`<option value="${escapeHTML(t.id)}" ${t.id===taskId?'selected':''}>${escapeHTML(t.title)}${t.status==='done'?'【完了】':''}${t.project?'（'+escapeHTML(t.project)+'）':''}</option>`).join('');f.elements.taskId.value=items.some(t=>t.id===taskId)?taskId:'';updateRecordAiHint();}
 function updateCandidates(project){
   const f=$('#record-form'),field=f.elements.field.value,preset=FIELD_PRESETS[field]||FIELD_PRESETS['その他'];
   const records=byField(activeRecords(data),field);
@@ -34,10 +129,34 @@ function rememberInput(field,project){if(!Object.hasOwn(FIELD_PRESETS,field))ret
 let savedSnapshot=JSON.stringify(data);
 const syncedStorage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>cloud.setItem(key,value)};
 const lifeLog=createLifeLog({storage:syncedStorage,render,toast,download,icon,escapeHTML,getTimeRecords:()=>data.records});
-const workspace=createWorkspace({storage:syncedStorage,render,toast,download,icon,escapeHTML,getTimeRecords:()=>data.records,uid,localDate,startRecord:options=>openRecord('',options),onTaskCompleted:promptCompletedTask});
-function promptCompletedTask({taskId,title}){const dialog=$('#task-completion-dialog');if(!dialog)return;const total=activeRecords(data).filter(r=>r.taskId===taskId).reduce((n,r)=>n+r.minutes,0);$('#task-completion-title').textContent=title;$('#task-completion-existing').textContent=total>0?`記録済み：${timeText(total)}。必要なら追加で記録できます。`:'';dialog.dataset.taskId=taskId;dialog.showModal();}
-$('#task-record-no').addEventListener('click',()=>$('#task-completion-dialog').close());
-$('#task-record-yes').addEventListener('click',()=>{const dialog=$('#task-completion-dialog'),taskId=dialog.dataset.taskId;dialog.close();const task=workspace.get().tasks.find(t=>t.id===taskId);if(!task){toast('完了したタスクが見つかりません。');return;}openRecord('',{project:task.project,taskId:task.id,activity:task.title});});
+const workspace=createWorkspace({storage:syncedStorage,render,toast,download,icon,escapeHTML,getTimeRecords:()=>data.records,uid,localDate,startRecord:options=>openRecord('',options),onTaskCompleted:promptCompletedTask,workTimer:workTimerApi});
+workTimerState=loadWorkTimer();
+function promptCompletedTask({taskId,title}){
+  const dialog=$('#task-completion-dialog');if(!dialog)return;
+  pendingCompletionTimer=null;
+  if(workTimerState&&workTimerState.taskId===taskId){
+    const elapsed=elapsedTimerMs(workTimerState);
+    pendingCompletionTimer={date:workTimerState.startedDate,startTime:workTimerState.startTime,endTime:clockText(),minutes:Math.max(1,Math.min(1440,Math.round(elapsed/60000)))};
+    if(!workTimerState.paused)saveWorkTimer({...workTimerState,accumulatedMs:elapsed,resumedAt:null,paused:true});
+  }
+  const total=activeRecords(data).filter(r=>r.taskId===taskId).reduce((n,r)=>n+r.minutes,0);
+  $('#task-completion-title').textContent=title;
+  $('#task-completion-existing').textContent=(pendingCompletionTimer?`計測中だった時間：${timeText(pendingCompletionTimer.minutes)}。`:'')+(total>0?`これまでの累計：${timeText(total)}。必要なら記録できます。`:'');
+  dialog.dataset.taskId=taskId;dialog.showModal();
+}
+$('#task-record-no').addEventListener('click',()=>{
+  const dialog=$('#task-completion-dialog'),taskId=dialog.dataset.taskId;
+  dialog.close();
+  if(workTimerState&&workTimerState.taskId===taskId)saveWorkTimer(null);
+  pendingCompletionTimer=null;
+});
+$('#task-record-yes').addEventListener('click',()=>{
+  const dialog=$('#task-completion-dialog'),taskId=dialog.dataset.taskId;dialog.close();
+  const task=workspace.get().tasks.find(t=>t.id===taskId);
+  if(!task){pendingCompletionTimer=null;toast('完了したタスクが見つかりません。');return;}
+  const timerInfo=pendingCompletionTimer;pendingCompletionTimer=null;
+  openRecord('',{project:task.project,taskId:task.id,activity:task.title.slice(0,80),outcome:'done',...(timerInfo?{...timerInfo,fromTimer:true}:{})});
+});
 const notion=createNotionUI({escapeHTML,render,toast,cloud:{status:()=>cloud.status(),refresh:()=>cloud.refresh()},workspace});
 const baseball=createBaseball({escapeHTML,render,toast});
  const cloud=createCloudSync({storage:(()=>{try{return localStorage;}catch{return {getItem(){throw Error('端末保存を利用できません。');},setItem(){throw Error('端末保存を利用できません。');},removeItem(){}};}})(),download,backupDecorator:async snapshot=>{
@@ -66,7 +185,14 @@ function persist(next){
 }
 function heading(title,subtitle,add=true){return `<header class="page-heading"><div><h1>${title}</h1><p>${subtitle}</p></div>${add?`<button class="button primary" data-action="add">${icon('plus')}時間を記録</button>`:''}</header>`;}
 function emptyTable(message='まだ記録がありません'){return `<div class="empty-state">${icon('file')}<p>${message}</p><small>「時間を記録」から、はじめてみましょう。</small></div>`;}
-function recordTable(records){return `<div class="table-wrap"><table><thead><tr><th scope="col">日付</th><th scope="col">活動</th><th scope="col">時間</th><th scope="col" class="note-heading">メモ</th><th scope="col"><span class="visually-hidden">操作</span></th></tr></thead><tbody>${records.map(r=>`<tr><td class="record-date">${r.date.replaceAll('-','/')}</td><td><div class="record-activity"><i></i>${escapeHTML(r.activity)}${r.deleted?'<span class="status-chip">削除済み</span>':''}</div><div class="record-classification">${escapeHTML(r.field)} · ${escapeHTML(r.project)}</div></td><td class="record-time">${timeText(r.minutes)}</td><td class="record-note">${escapeHTML(r.note)||'—'}</td><td class="record-actions">${r.deleted?`<button class="icon-button" data-restore="${escapeHTML(r.id)}" aria-label="${escapeHTML(r.activity)}を復元">${icon('restore')}</button>`:`<button class="icon-button" data-edit="${escapeHTML(r.id)}" aria-label="${escapeHTML(r.activity)}を編集">${icon('edit')}</button><button class="icon-button" data-delete="${escapeHTML(r.id)}" aria-label="${escapeHTML(r.activity)}を削除">${icon('trash')}</button>`}</td></tr>`).join('')}</tbody></table></div>`;}
+function recordNoteSummary(r){
+  const parts=[];
+  if(r.note)parts.push(escapeHTML(r.note));
+  if(r.issues)parts.push(`<div class="record-sub-note"><strong>気づき・課題：</strong>${escapeHTML(r.issues)}</div>`);
+  if(r.nextAction)parts.push(`<div class="record-sub-note"><strong>次回：</strong>${escapeHTML(r.nextAction)}</div>`);
+  return parts.length?parts.join(''):'—';
+}
+function recordTable(records){return `<div class="table-wrap"><table><thead><tr><th scope="col">日付</th><th scope="col">活動</th><th scope="col">時間</th><th scope="col" class="note-heading">メモ</th><th scope="col"><span class="visually-hidden">操作</span></th></tr></thead><tbody>${records.map(r=>`<tr><td class="record-date">${r.date.replaceAll('-','/')}${r.startTime||r.endTime?`<div class="record-clock">${escapeHTML(r.startTime||'')}${r.startTime&&r.endTime?'〜':''}${escapeHTML(r.endTime||'')}</div>`:''}</td><td><div class="record-activity"><i></i>${escapeHTML(r.activity)}${r.outcome==='done'?'<span class="status-chip work-outcome-done">完了</span>':r.outcome==='continue'?'<span class="status-chip work-outcome-continue">継続</span>':''}${r.deleted?'<span class="status-chip">削除済み</span>':''}</div><div class="record-classification">${escapeHTML(r.field)} · ${escapeHTML(r.project)}</div></td><td class="record-time">${timeText(r.minutes)}</td><td class="record-note">${recordNoteSummary(r)}</td><td class="record-actions">${r.deleted?`<button class="icon-button" data-restore="${escapeHTML(r.id)}" aria-label="${escapeHTML(r.activity)}を復元">${icon('restore')}</button>`:`<button class="icon-button" data-edit="${escapeHTML(r.id)}" aria-label="${escapeHTML(r.activity)}を編集">${icon('edit')}</button><button class="icon-button" data-delete="${escapeHTML(r.id)}" aria-label="${escapeHTML(r.activity)}を削除">${icon('trash')}</button>`}</td></tr>`).join('')}</tbody></table></div>`;}
 function chart(records,range){
   let bins=[];
   if(mode==='day'){bins=groups(records);}else{let d=new Date(range.start+'T12:00:00');while(localDate(d)<=range.end){const date=localDate(d);bins.push([date,records.filter(r=>r.date===date).reduce((s,r)=>s+r.minutes,0)]);d.setDate(d.getDate()+1);}}
@@ -110,7 +236,7 @@ function timeReport(){const range=periodRange(mode,anchor),records=inRange(byFie
   return `<section class="time-report"><div class="panel-heading"><h2>時間の集計・グラフ</h2><small>期間を切り替えて振り返る</small></div>`+`<div class="toolbar"><div class="segmented" role="group" aria-label="集計期間">${[['day','日'],['week','週'],['month','月']].map(([id,name])=>`<button class="${mode===id?'active':''}" data-mode="${id}" aria-pressed="${mode===id}">${name}</button>`).join('')}</div><div class="date-control"><button class="icon-button" data-shift="-1" aria-label="前の期間">${icon('left')}</button><div class="date-input-wrap">${icon('calendar')}<span>${label}</span><input id="anchor-date" type="date" value="${anchor}" min="1900-01-01" max="2200-12-31" aria-label="表示する日付"></div><button class="icon-button" data-shift="1" aria-label="次の期間">${icon('right')}</button></div><button class="text-button" data-action="today">今日に戻る</button></div><section class="stats" aria-label="期間の集計">${[['clock','合計の時間',Number((total/60).toFixed(2)),'時間'],['calendar','記録した日数',days,'日'],['grid','プロジェクト数',projectCount(records),'件']].map(([ic,l,v,u])=>`<div class="stat">${icon(ic)}<div><div class="stat-label">${l}</div><div class="stat-value"><strong>${v}</strong>${u}</div></div></div>`).join('')}</section><div class="charts"><section class="panel"><div class="panel-heading"><h2>時間の推移</h2><small>${mode==='day'?'活動別':'日別'}</small></div>${chart(records,range)}</section><section class="panel"><div class="panel-heading"><h2>${breakdownKey==='project'?'プロジェクト別':'活動の内訳'}</h2></div><div class="segmented breakdown-tabs" role="group" aria-label="内訳の種類">${[['project','プロジェクト別'],['activity','活動別']].map(([key,label])=>`<button data-breakdown="${key}" class="${breakdownKey===key?'active':''}" aria-pressed="${breakdownKey===key}">${label}</button>`).join('')}</div>${breakdown(records)}</section></div></section>`;
 }
 const sortRecords=records=>[...records].sort((a,b)=>b.date.localeCompare(a.date)||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
-function matchingRecords(){return sortRecords(byField(data.records,selectedField).filter(r=>r.deleted===showDeleted&&(!activityFilter||r.activity===activityFilter)&&(!query||`${r.field} ${r.project} ${r.activity} ${r.note} ${r.date}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()))));}
+function matchingRecords(){return sortRecords(byField(data.records,selectedField).filter(r=>r.deleted===showDeleted&&(!activityFilter||r.activity===activityFilter)&&(!query||`${r.field} ${r.project} ${r.activity} ${r.note} ${r.issues||''} ${r.nextAction||''} ${r.date}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()))));}
 function listResults(){const records=matchingRecords();const pages=Math.max(1,Math.ceil(records.length/25));page=Math.min(page,pages);return `<div class="panel-heading"><h2>${showDeleted?'削除済みの記録':'すべての記録'}</h2><small>${records.length}件 ・ ${timeText(records.reduce((s,r)=>s+r.minutes,0))}</small></div>${recordTable(records.slice((page-1)*25,page*25))}${!records.length?emptyTable(query||activityFilter?'条件に合う記録がありません':showDeleted?'削除済みの記録はありません':'まだ記録がありません'):''}${records.length>25?`<div class="pagination"><button class="button secondary" data-page="-1" ${page<=1?'disabled':''}>前へ</button><span>${page} / ${pages} ページ</span><button class="button secondary" data-page="1" ${page>=pages?'disabled':''}>次へ</button></div>`:''}`;}
 function recordsPage(){
   const header=`<header class="record-heading"><h1>時間の記録</h1><button class="button primary" data-action="add">${icon('plus')}時間を記録</button></header>`;
@@ -143,10 +269,37 @@ function render(){const previousView=view;view=['dashboard','records','share','l
   const navView=parentRoutes[view]||view;document.querySelectorAll('[data-nav]').forEach(el=>{el.classList.toggle('active',el.dataset.nav===navView);if(el.dataset.nav===navView)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});syncSidebarGroups(navView);$('#main').innerHTML=(!['ready','local','dirty','loading'].includes(cloud.status())?'<div class="notice storage-alert" role="alert">同期の確認が必要です。<a href="#share">バックアップ・同期設定を確認</a></div>':'')+(storageError?`<div class="notice storage-alert" role="alert">${escapeHTML(storageError)}</div>`:'')+subpageBack(view)+({dashboard,records:recordsPage,share:sharePage,journal:journalPage,'life-log':lifeLog.page,tasks:()=>workspace.tasks(notion.taskControls(),notion.taskNotice()),projects:workspace.projects,habits:workspace.habits,calendar:workspace.calendar,prompts:workspace.prompts,templates:workspace.templates,links:workspace.links,'quick-notes':workspace.quickNotesPage,notion:notion.page,'notion-memos':()=>notion.page('memos'),'notion-backlog':()=>notion.page('backlog'),baseball:baseball.page}[view])();const foot=document.querySelector('footer a');foot.href=view==='life-log'?'#life-log':'#share';foot.textContent=view==='life-log'?'生活ログのページ内でバックアップ':'ファイルでバックアップ・共有';hydrateIcons();
   if(previousView!==view)window.scrollTo(0,routePositions.get(view)||0);
 }
-function openRecord(id='',defaults={}){editing=id?data.records.find(r=>r.id===id):null;const form=$('#record-form');form.reset();form.elements.date.value=editing?.date||defaults.date||localDate();form.elements.activity.value=editing?.activity||defaults.activity||'';form.elements.minutes.value=editing?.minutes||30;form.elements.note.value=editing?.note||'';$('#record-title').textContent=editing?'記録を編集':'時間を記録';$('#form-error').textContent='';const linked=defaults.project?data.records.find(r=>r.project===defaults.project&&!r.deleted):null;const field=editing?.field||linked?.field||inputDefaults.field;form.elements.field.innerHTML=[...new Set([...Object.keys(FIELD_PRESETS),field])].map(v=>`<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`).join('');form.elements.field.value=field;updateCandidates(editing?.project||defaults.project||(!workspace.get().hiddenProjects.includes(inputDefaults.projects[field])?inputDefaults.projects[field]:''));updateTaskCandidates(editing?.taskId||defaults.taskId||'');updateRecordAiHint();$('#record-dialog').showModal();}
+function openRecord(id='',defaults={}){
+  editing=id?data.records.find(r=>r.id===id):null;
+  pendingTimerFinish=!!defaults.fromTimer;
+  const form=$('#record-form');form.reset();
+  const targetTaskId=editing?.taskId||defaults.taskId||'';
+  const targetTask=targetTaskId?workspace.get().tasks.find(t=>t.id===targetTaskId):null;
+  form.elements.date.value=editing?.date||defaults.date||localDate();
+  form.elements.activity.value=editing?.activity||defaults.activity||targetTask?.title?.slice(0,80)||'';
+  form.elements.minutes.value=editing?.minutes||defaults.minutes||30;
+  form.elements.note.value=editing?.note||'';
+  if(form.elements.startTime)form.elements.startTime.value=editing?.startTime||defaults.startTime||'';
+  if(form.elements.endTime)form.elements.endTime.value=editing?.endTime||defaults.endTime||'';
+  if(form.elements.issues)form.elements.issues.value=editing?.issues||'';
+  if(form.elements.nextAction)form.elements.nextAction.value=editing?.nextAction||'';
+  $('#record-title').textContent=editing?'記録を編集':defaults.fromTimer?'作業終了を記録':'時間を記録';
+  $('#form-error').textContent='';
+  const linked=defaults.project?data.records.find(r=>r.project===defaults.project&&!r.deleted):null;
+  const field=editing?.field||linked?.field||inputDefaults.field;
+  form.elements.field.innerHTML=[...new Set([...Object.keys(FIELD_PRESETS),field])].map(v=>`<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`).join('');
+  form.elements.field.value=field;
+  updateCandidates(editing?.project||defaults.project||(!workspace.get().hiddenProjects.includes(inputDefaults.projects[field])?inputDefaults.projects[field]:''));
+  updateTaskCandidates(targetTaskId);
+  if(form.elements.outcome){
+    form.elements.outcome.value=editing?(editing.outcome||''):(defaults.outcome??(targetTaskId?(targetTask?.status==='done'?'done':'continue'):''));
+  }
+  updateRecordAiHint();
+  $('#record-dialog').showModal();
+}
 function download(content,name,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function exportJSON(){download(JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2),`ときの記録_${localDate()}_${Date.now()}.json`,'application/json');toast('共有ファイルの保存を開始しました。');}
-function exportCSV(){const cell=v=>'"'+String(v).replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const rows=[['日付','活動','時間（分）','メモ','分野','プロジェクト'],...sortRecords(activeRecords(data)).map(r=>[r.date,r.activity,r.minutes,r.note,r.field,r.project])];download('\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n'),`ときの記録_${localDate()}.csv`,'text/csv;charset=utf-8');toast('CSVの保存を開始しました。');}
+function exportCSV(){const cell=v=>'"'+String(v).replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const outcomeLabel=v=>v==='done'?'タスク完了':v==='continue'?'作業終了して継続':'';const rows=[['日付','活動','時間（分）','メモ','分野','プロジェクト','開始時刻','終了時刻','作業結果','気づき・課題','次回やること'],...sortRecords(activeRecords(data)).map(r=>[r.date,r.activity,r.minutes,r.note,r.field,r.project,r.startTime||'',r.endTime||'',outcomeLabel(r.outcome),r.issues||'',r.nextAction||''])];download('\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n'),`ときの記録_${localDate()}.csv`,'text/csv;charset=utf-8');toast('CSVの保存を開始しました。');}
 async function restoreCompleteBackup(source){
   if(source.format!=='toki-complete-backup-v2'||source.version!==2||!source.baseball)
     throw Error('統合バックアップの形式が正しくありません。');
@@ -177,8 +330,13 @@ async function restoreCompleteBackup(source){
 async function importFile(file){if(!file)return;try{if(file.size>10*1024*1024)throw Error('ファイルが大きすぎます。10MB以下のJSONを選んでください。');const incoming=validate(JSON.parse(await file.text()));mergePlan=planMerge(data,incoming);mergeSnapshot=JSON.stringify(data);$('#merge-error').textContent='';$('#merge-content').innerHTML=`<div class="merge-summary"><span>追加 <strong>${mergePlan.added}件</strong></span><span>更新 <strong>${mergePlan.updated}件</strong></span><span>変更なし <strong>${mergePlan.unchanged}件</strong></span><span>確認が必要 <strong>${mergePlan.conflicts.length}件</strong></span></div><p class="muted">現在の記録は、保存するまで変更されません。削除状態も統合されます。</p>${mergePlan.conflicts.map((c,i)=>`<section class="conflict"><h3>${i+1}. 同じ記録が両方の端末で変更されています</h3><div class="conflict-options">${[['local','この端末を残す'],['incoming','読み込む方を残す']].map(([key,title])=>{const r=c[key];return `<label><input type="radio" name="conflict-${i}" value="${key}" data-conflict-index="${i}"><strong>${title}</strong><span>${r.deleted?'【削除済み】 ':''}${escapeHTML(r.date)} / ${escapeHTML(r.activity)} / ${timeText(r.minutes)}</span><span>${escapeHTML(r.field)} / ${escapeHTML(r.project)}</span><span>${escapeHTML(r.note)||'メモなし'}</span></label>`;}).join('')}</div></section>`).join('')}`;$('#merge-dialog').showModal();}catch(error){toast(error instanceof SyntaxError?'JSONを読み込めません。書き出した共有ファイルを選んでください。':error.message);}finally{$('#import-file').value='';}}
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;
   try{
+    if(button.dataset.workTimer){
+      const act=button.dataset.workTimer;
+      if(act==='pause')pauseWorkTimer();else if(act==='resume')resumeWorkTimer();else if(act==='finish')finishWorkTimer();else if(act==='discard')discardWorkTimer();
+      return;
+    }
     if(button.dataset.recordMinutes){$('#record-form').elements.minutes.value=button.dataset.recordMinutes;return;}
-    if(button.dataset.close){$('#'+button.dataset.close).close();return;}
+    if(button.dataset.close){if(button.dataset.close==='record-dialog')pendingTimerFinish=false;$('#'+button.dataset.close).close();return;}
     if(lifeLog.click(button))return;
     if(notion.click(button))return;
     if(baseball.click(button))return;
@@ -210,11 +368,43 @@ document.addEventListener('click',event=>{const button=event.target.closest('but
     if(action==='rescue'){download(localStorage.getItem(KEY)||'','ときの記録_救出.txt','text/plain');}
   }catch(error){toast(error.message);}
 });
-document.addEventListener('change',event=>{if(lifeLog.change(event.target))return;if(notion.change(event.target))return;if(baseball.change(event.target))return;if(workspace.change(event.target))return;if(event.target.name==='taskId'&&event.target.closest?.('#record-form'))updateRecordAiHint();if(event.target.name==='field'){const remembered=inputDefaults.projects[event.target.value];updateCandidates(workspace.get().hiddenProjects.includes(remembered)?'':remembered);}if(event.target.name==='project'){const custom=event.target.value==='__custom__';$('#custom-project-label').hidden= !custom;$('#record-form').elements.customProject.required=custom;if(custom)$('#record-form').elements.customProject.focus();updateTaskCandidates();}if(event.target.id==='anchor-date'&&validDate(event.target.value)){anchor=event.target.value;render();}if(event.target.id==='activity-filter'){activityFilter=event.target.value;page=1;$('#list-results').innerHTML=listResults();}if(event.target.id==='deleted-filter'){showDeleted=event.target.checked;page=1;$('#list-results').innerHTML=listResults();}});
+document.addEventListener('change',event=>{if(lifeLog.change(event.target))return;if(notion.change(event.target))return;if(baseball.change(event.target))return;if(workspace.change(event.target))return;if(['startTime','endTime'].includes(event.target.name)&&event.target.closest?.('#record-form')){const f=$('#record-form'),s=parseClockMinutes(f.elements.startTime?.value),e=parseClockMinutes(f.elements.endTime?.value);if(s!==null&&e!==null){const diff=(e-s+1440)%1440;f.elements.minutes.value=String(Math.min(1440,diff||1));}return;}if(event.target.name==='taskId'&&event.target.closest?.('#record-form'))updateRecordAiHint();if(event.target.name==='field'){const remembered=inputDefaults.projects[event.target.value];updateCandidates(workspace.get().hiddenProjects.includes(remembered)?'':remembered);}if(event.target.name==='project'){const custom=event.target.value==='__custom__';$('#custom-project-label').hidden= !custom;$('#record-form').elements.customProject.required=custom;if(custom)$('#record-form').elements.customProject.focus();updateTaskCandidates();}if(event.target.id==='anchor-date'&&validDate(event.target.value)){anchor=event.target.value;render();}if(event.target.id==='activity-filter'){activityFilter=event.target.value;page=1;$('#list-results').innerHTML=listResults();}if(event.target.id==='deleted-filter'){showDeleted=event.target.checked;page=1;$('#list-results').innerHTML=listResults();}});
 document.addEventListener('input',event=>{if(lifeLog.input(event.target))return;if(notion.input(event.target))return;if(workspace.input(event.target))return;if(baseball.input(event.target))return;if(event.target.id==='record-search'){query=event.target.value;page=1;$('#list-results').innerHTML=listResults();}});
 document.addEventListener('submit',event=>{if(notion.submit(event))return;if(baseball.submit(event))return;});
 document.addEventListener('keydown',event=>{baseball.keydown(event);});
- $('#record-form').addEventListener('submit',event=>{event.preventDefault();try{if(editing&&data.records.find(r=>r.id===editing.id)?.rev!==editing.rev)throw Error('この記録は別のタブで更新されました。閉じてから開き直してください。');const f=event.currentTarget;const values={taskId:f.elements.taskId?.value||'',field:f.elements.field.value,project:(f.elements.project.value==='__custom__'?f.elements.customProject.value:f.elements.project.value).trim(),date:f.elements.date.value,activity:f.elements.activity.value.trim(),minutes:Number(f.elements.minutes.value),note:f.elements.note.value,deleted:false};if(!values.activity)throw Error('活動名を入力してください。');if(values.taskId&&!workspace.get().tasks.some(t=>t.id===values.taskId))throw Error('関連タスクが見つかりません。');const r=revise(editing,values);persist({...data,records:editing?data.records.map(x=>x.id===editing.id?r:x):[...data.records,r]});rememberInput(r.field,r.project);anchor=r.date;render();$('#record-dialog').close();toast(editing?'記録を更新しました。':'時間を記録しました。');}catch(error){$('#form-error').textContent=error.message;}});
+ $('#record-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  try{
+    if(editing&&data.records.find(r=>r.id===editing.id)?.rev!==editing.rev)throw Error('この記録は別のタブで更新されました。閉じてから開き直してください。');
+    const f=event.currentTarget;
+    const taskId=f.elements.taskId?.value||'';
+    const outcome=taskId?(f.elements.outcome?.value||''):'';
+    const values={
+      taskId,field:f.elements.field.value,
+      project:(f.elements.project.value==='__custom__'?f.elements.customProject.value:f.elements.project.value).trim(),
+      date:f.elements.date.value,activity:f.elements.activity.value.trim(),
+      minutes:Number(f.elements.minutes.value),note:f.elements.note.value,
+      startTime:f.elements.startTime?.value||'',endTime:f.elements.endTime?.value||'',
+      outcome,issues:f.elements.issues?.value||'',nextAction:f.elements.nextAction?.value||'',
+      deleted:false
+    };
+    if(!values.activity)throw Error('活動名を入力してください。');
+    if(values.taskId&&!workspace.get().tasks.some(t=>t.id===values.taskId))throw Error('関連タスクが見つかりません。');
+    const r=revise(editing,values);
+    persist({...data,records:editing?data.records.map(x=>x.id===editing.id?r:x):[...data.records,r]});
+    rememberInput(r.field,r.project);anchor=r.date;
+    let completedNow=false;
+    if(values.taskId&&values.outcome==='done'){
+      const target=workspace.get().tasks.find(t=>t.id===values.taskId);
+      if(target&&target.status!=='done'){workspace.completeTaskSilently(target.id);completedNow=true;}
+    }
+    if(pendingTimerFinish||(workTimerState&&values.taskId&&workTimerState.taskId===values.taskId&&values.outcome==='done')){
+      pendingTimerFinish=false;saveWorkTimer(null);
+    }
+    render();$('#record-dialog').close();
+    toast(editing?'記録を更新しました。':completedNow?'作業記録を保存し、タスクを完了にしました。':values.outcome==='continue'?'作業記録を保存しました（タスクは未完了のまま継続）。':'時間を記録しました。');
+  }catch(error){$('#form-error').textContent=error.message;}
+});
 $('#delete-apply').addEventListener('click',()=>{try{if(data.records.find(r=>r.id===deleting.id)?.rev!==deleting.rev)throw Error('この記録は更新されています。閉じてから確認し直してください。');persist({...data,records:data.records.map(r=>r.id===deleting.id?revise(r,{...r,deleted:true}):r)});$('#delete-dialog').close();toast('削除しました。削除済みの一覧から復元できます。');}catch(error){toast(error.message);}});
 $('#import-file').addEventListener('change',event=>importFile(event.target.files[0]));
 $('#cloud-import-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>16_000_000)throw Error('バックアップは16MBまでです。');const source=JSON.parse(await file.text());if(source?.format==='toki-complete-backup-v2')await restoreCompleteBackup(source);else await cloud.restore(source);}catch(e){toast(e.message);}finally{event.target.value='';}});
@@ -236,7 +426,7 @@ async function authCall(url,options={}){
   const result=await response.json().catch(()=>({error:'サーバーの応答を読み取れません。'}));
   return {ok:response.ok,...result};
 }
-async function afterLogin(){authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;render();await cloud.init();if(location.hash==='#baseball')await baseball.load();}
+async function afterLogin(){authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;renderWorkTimerBar();syncTimerTicker();render();await cloud.init();if(location.hash==='#baseball')await baseball.load();}
 authForm.addEventListener('submit',async e=>{
   e.preventDefault();if(authBusy)return;authBusy=true;
   const button=authForm.querySelector('button[type="submit"]');button.disabled=true;authError.textContent='';
@@ -256,6 +446,6 @@ $('#logout-button').addEventListener('click',async()=>{
   }catch(e){toast(e.message);}
 });
 hydrateIcons();
-if(location.protocol==='file:'){authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;render();cloud.init().catch(e=>toast(e.message));}
+if(location.protocol==='file:'){authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;renderWorkTimerBar();syncTimerTicker();render();cloud.init().catch(e=>toast(e.message));}
 else{authForm.hidden=true;authLoading.hidden=false;authCall('/api/session').then(response=>response.ok?afterLogin():showAuth(response.error||'')).catch(()=>showAuth('サーバーに接続できません。'));}
 if(['https:','http:'].includes(location.protocol)&&window.isSecureContext&&'serviceWorker' in navigator){const link=document.createElement('link');link.rel='manifest';link.href='./manifest.webmanifest';document.head.append(link);navigator.serviceWorker.register('./sw.js').catch(()=>{});}
