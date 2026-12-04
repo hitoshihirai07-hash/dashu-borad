@@ -989,5 +989,9 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     if(t.repeat)selectedTask=next.tasks.find(x=>x.routineId===(t.routineId||t.id)&&x.status!=='done')?.id||'';
     save(next);
   }
-  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
+  function addDiaryLog(date,body){save(workspaceChange(value,'diaryLogs',{date,body},'',uid));}
+  function updateDiaryLog(id,body){save(workspaceChange(value,'diaryLogs',{body},id,uid));}
+  function deleteDiaryLog(id){save(workspaceDelete(value,'diaryLogs',id));}
+  function toggleHabit(day,habitId){save(workspaceToggleHabit(value,day,habitId));}
+  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,addDiaryLog,updateDiaryLog,deleteDiaryLog,toggleHabit,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
 }

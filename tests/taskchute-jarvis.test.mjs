@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-import {KEY,fresh,revise,validate,planMerge,resolveMerge} from '../src/model.js';
+import {KEY,fresh,revise,validate,planMerge,resolveMerge,localDate} from '../src/model.js';
 import {LIFE_FIELDS} from '../src/life-model.js';
 import {WORKSPACE_KEY,workspaceFresh,workspaceChange,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from '../src/workspace-model.js';
 
-const script=['model.js','life-model.js','life-store.js','life-log.js','workspace-model.js','cloud-schema.js','cloud-sync.js','workspace.js','notion-ui.js','baseball-model.js','baseball-data-model.js','baseball-schedule-2027.js','baseball-notes.js','baseball-data.js','baseball-calendar.js','baseball.js','app.js']
+const script=['model.js','life-model.js','life-store.js','life-log.js','workspace-model.js','cloud-schema.js','cloud-sync.js','workspace.js','notion-ui.js','diary.js','baseball-model.js','baseball-data-model.js','baseball-schedule-2027.js','baseball-notes.js','baseball-data.js','baseball-calendar.js','baseball.js','app.js']
   .map(file=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8').replace(/^export /gm,'').replace(/^import .*?;\r?\n/gm,'')).join('\n');
 
 function createAppHarness(initialStorage={}){
@@ -127,9 +127,10 @@ test('同一タスクへの複数作業記録・累計作業時間・前回作�
 });
 
 test('作業計測の開始・中断・再開・再読込維持・継続保存・完了分離・前回引き継ぎ表示',()=>{
+  const today=localDate();
   let ws=workspaceFresh();
-  ws=workspaceChange(ws,'tasks',{title:'Player Lensの機能改善',project:'Player Lens',status:'todo',priority:'normal',due:'2026-12-03',detail:''},'',()=>'task-pl');
-  ws=workspaceChange(ws,'tasks',{title:'記録なしタスク',project:'Player Lens',status:'todo',priority:'normal',due:'2026-12-03',detail:''},'',()=>'task-empty');
+  ws=workspaceChange(ws,'tasks',{title:'Player Lensの機能改善',project:'Player Lens',status:'todo',priority:'normal',due:today,detail:''},'',()=>'task-pl');
+  ws=workspaceChange(ws,'tasks',{title:'記録なしタスク',project:'Player Lens',status:'todo',priority:'normal',due:today,detail:''},'',()=>'task-empty');
   const h=createAppHarness({[WORKSPACE_KEY]:JSON.stringify(ws)});
 
   // 初期状態：記録がないタスク詳細には「前回の作業引き継ぎ」を表示しない

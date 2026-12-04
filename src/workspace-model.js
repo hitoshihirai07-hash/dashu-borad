@@ -8,7 +8,7 @@ export const HABITS = Object.freeze([
   {id:'daily', label:'今日の記録'},
 ]);
 export const workspaceFresh = () => ({
-  format:'toki-workspace',version:1,projects:[],tasks:[],notes:[],prompts:[],templates:[],links:[],events:[],reviews:[],quickNotes:[],focusDays:{},habits:{},hiddenProjects:[],deletedTaskIds:[]
+  format:'toki-workspace',version:1,projects:[],tasks:[],notes:[],prompts:[],templates:[],links:[],events:[],reviews:[],quickNotes:[],diaryLogs:[],focusDays:{},habits:{},hiddenProjects:[],deletedTaskIds:[]
 });
 const validClock = v => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const validTimestamp = v => !v || Number.isFinite(Date.parse(v));
@@ -135,6 +135,17 @@ export function workspaceValidate(value){
     quickIds.add(id);
     return {id,body,createdAt,updatedAt,taskId};
   });
+  // 日記画面から日ごとに残す「気になったこと」ログ。既存バックアップ互換のため任意項目。
+  const diaryRows=value.diaryLogs??[];
+  if(!Array.isArray(diaryRows)||diaryRows.length>10000)throw Error('日記ログの件数が不正です。');
+  const diaryIds=new Set();
+  out.diaryLogs=diaryRows.map(item=>{
+    if(!item||typeof item!=='object'||Array.isArray(item))throw Error('日記ログの内容が不正です。');
+    const id=str(item.id,160,true),date=str(item.date,10,true),body=str(item.body,2000,true),createdAt=str(item.createdAt,40,true),updatedAt=str(item.updatedAt,40,true);
+    if(diaryIds.has(id)||!validDay(date)||!Number.isFinite(Date.parse(createdAt))||!Number.isFinite(Date.parse(updatedAt)))throw Error('日記ログの日付・IDまたは日時が不正です。');
+    diaryIds.add(id);
+    return {id,date,body,createdAt,updatedAt};
+  });
   const raw=value.habits??{};
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length>5000)throw Error('習慣の履歴が不正です。');
   const allowed=new Set(HABITS.map(x=>x.id)),habits={};
@@ -172,17 +183,17 @@ export function quickNoteTaskTitle(body){
 }
 export function workspaceChange(current,type,payload,id,makeId){
   current=workspaceValidate(current);
-  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1},type))throw Error('種類が不正です。');
+  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1,diaryLogs:1},type))throw Error('種類が不正です。');
   const old=id?current[type].find(x=>x.id===id):null;
   if(id&&!old)throw Error('編集対象が見つかりません。再読み込みしてください。');
-  if(type==='quickNotes'&&(!old||Object.hasOwn(payload,'body'))&&(!payload.body||!payload.body.trim()))throw Error('メモを入力してください。');
+  if((type==='quickNotes'||type==='diaryLogs')&&(!old||Object.hasOwn(payload,'body'))&&(!payload.body||!payload.body.trim()))throw Error(type==='diaryLogs'?'気になったことを入力してください。':'メモを入力してください。');
   const now=new Date().toISOString();
   const item={...old,...payload,id:old?.id||makeId(),createdAt:old?.createdAt||now,updatedAt:now};
   return workspaceValidate({...current,[type]:old?current[type].map(x=>x.id===id?item:x):[...current[type],item]});
 }
 export function workspaceDelete(current,type,id){
   current=workspaceValidate(current);
-  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1},type))throw Error('種類が不正です。');
+  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1,diaryLogs:1},type))throw Error('種類が不正です。');
   if(type==='tasks'&&!current.tasks.some(t=>t.id===id))throw Error('削除するタスクが見つかりません。');
   return workspaceValidate({...current,[type]:current[type].filter(x=>x.id!==id),
     ...(type==='tasks'?{deletedTaskIds:[...current.deletedTaskIds,id],focusDays:Object.fromEntries(Object.entries(current.focusDays).map(([day,ids])=>[day,ids.filter(x=>x!==id)]).filter(([,ids])=>ids.length)),quickNotes:current.quickNotes.map(n=>n.taskId===id?{...n,taskId:'',updatedAt:new Date().toISOString()}:n)}:{})});

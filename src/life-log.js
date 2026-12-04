@@ -168,6 +168,9 @@ export function createLifeLog({storage,render,toast,download,icon,escapeHTML:esc
   return {
     page:pageHTML,
     home,
+    getRecords:currentRecords,
+    getHealth:currentHealth,
+    openRecord,
     onStorage(event){if(event.key===LIFE_KEY||event.key===SAMSUNG_HEALTH_KEY||event.key===null){store.reload();healthStore.reload();render();}},
     change(target){
       if(target.id==='life-import-unescape'){try{importData=lifeParseCSV(importCSVText,{decodeEscapes:target.checked});importPreview();$life('#life-import-error').textContent='';}catch(error){$life('#life-import-error').textContent=error.message;}return true;}

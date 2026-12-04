@@ -953,6 +953,107 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .work-task-origin{background:#f3f9f4;color:#466d52;padding:9px 12px;font-size:.78rem;border-radius:9px;margin-top:14px}
 @media(max-width:600px){.notion-tabs{gap:.3rem;flex-wrap:wrap}.notion-tabs .button{min-width:0;flex:1;padding:.6rem .35rem;font-size:.78rem}.notion-backlog-item{padding:.75rem}.notion-backlog-controls{display:grid;grid-template-columns:1fr 1fr}.notion-backlog-controls .button{grid-column:1/-1}.notion-backlog-controls select{min-width:0;width:100%}}
 
+/* 日記画面：既存の明るいグリーン基調・PC2カラム（左メイン・右補助）／スマホ検索上部配置 */
+.diary-page .page-heading { margin-bottom: 18px; }
+.diary-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.diary-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.diary-search { flex: 1 1 240px; min-width: 200px; }
+.diary-search input { width: 100%; min-height: 42px; padding: 9px 12px 9px 39px; border: 1px solid #dbe5df; border-radius: 8px; background: #fff; color: #234b39; font-size: 13px; }
+.diary-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.diary-mode-tabs button { padding: 7px 18px; }
+
+.diary-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 18px; align-items: start; }
+.diary-main-col, .diary-side-col { display: grid; gap: 16px; min-width: 0; }
+.diary-layout .panel { margin: 0; }
+
+.diary-summary-prompt { display: grid; gap: 12px; justify-items: start; padding: 8px 0 2px; }
+.diary-summary-entry { display: grid; gap: 10px; }
+.diary-summary-entry + .diary-summary-entry { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.diary-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.diary-summary-head h3 { font-size: 16px; line-height: 1.5; color: #194d39; overflow-wrap: anywhere; }
+.diary-summary-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.diary-chip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--soft); color: #265d45; }
+.diary-chip-kind { background: #e8f1fa; color: #29557a; }
+.diary-summary-overview { padding: 11px 13px; border-radius: 9px; background: #f6faf7; border: 1px solid #e1ece5; }
+.diary-summary-overview strong { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.diary-summary-overview p { font-size: 13px; color: #234738; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diary-notion-body { margin: 2px 0 0; }
+.diary-notion-body h4 { margin: 0 0 8px; font-size: 13px; color: #275a42; }
+.diary-notion-body h5, .diary-notion-body h6 { margin: 8px 0 4px; font-size: 13px; color: #214e39; }
+.diary-status-note { margin-top: 12px; font-size: 12px; color: #3a6e54; }
+.diary-empty-inline { display: grid; gap: 10px; justify-items: start; }
+.diary-empty-copy { font-size: 13px; margin-bottom: 10px; }
+
+.diary-log-form { display: grid; gap: 10px; margin-bottom: 14px; }
+.diary-log-form textarea, .diary-log-edit-form textarea { width: 100%; border: 1px solid #cadbd0; border-radius: 9px; padding: 10px 12px; background: #fff; color: #1d4335; resize: vertical; min-height: 76px; }
+.diary-log-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.diary-log-list { display: grid; gap: 8px; }
+.diary-log-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 11px 12px; border: 1px solid #e2ece6; border-radius: 10px; background: #fbfdfb; }
+.diary-log-item-body { min-width: 0; flex: 1; }
+.diary-log-item-body p { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: #1c4133; }
+.diary-log-item-body small { display: block; margin-top: 4px; font-size: 11px; }
+.diary-log-item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.diary-log-item-actions .icon-button { width: 32px; height: 32px; }
+.diary-log-item-actions svg { width: 15px; height: 15px; }
+.diary-log-edit-form { display: grid; gap: 8px; padding: 10px; border: 1px solid #b9d5c3; border-radius: 10px; background: #f6fbf7; }
+.diary-log-edit-form .button { min-height: 36px; padding: 6px 14px; font-size: 12px; }
+
+.diary-side-panel .panel-heading { margin-bottom: 12px; }
+.diary-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.diary-kpi { padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fafcfb; display: grid; gap: 2px; }
+.diary-kpi span { font-size: 11px; color: var(--muted); }
+.diary-kpi strong { font-size: 16px; color: #173d32; font-variant-numeric: tabular-nums; }
+.diary-meta-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.diary-meta-chips span { font-size: 11px; padding: 3px 8px; border-radius: 6px; background: #f2f7f4; color: #365748; }
+.diary-life-notes { margin: 8px 0 0; display: grid; gap: 8px; }
+.diary-life-notes > div { padding: 8px 10px; border-radius: 8px; background: #f8fbf9; border: 1px solid #e6efe9; }
+.diary-life-notes dt { font-size: 11px; color: var(--muted); font-weight: 600; }
+.diary-life-notes dd { margin: 3px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: #224436; }
+.diary-life-details { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.diary-life-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--green); }
+.diary-life-details .diary-meta-chips { margin-top: 8px; margin-bottom: 0; }
+
+.diary-habit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.diary-habit-item { padding: 10px; font-size: 12px; }
+
+.diary-time-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.diary-time-list li { padding: 10px 11px; border: 1px solid #e4ede7; border-radius: 9px; background: #fafdfb; display: grid; gap: 4px; }
+.diary-time-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.diary-time-head strong { font-size: 13px; color: #1a4736; overflow-wrap: anywhere; }
+.diary-time-head span { font-size: 12px; font-weight: 700; color: var(--green); white-space: nowrap; }
+.diary-time-meta { font-size: 11px; color: var(--muted); }
+.diary-time-note, .diary-time-sub { font-size: 12px; color: #355447; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.diary-index-list { display: grid; gap: 8px; }
+.diary-index-row { width: 100%; text-align: left; border: 1px solid #e2ece6; border-radius: 10px; padding: 12px 14px; background: #fff; display: grid; gap: 5px; color: inherit; }
+.diary-index-row:hover { background: #f4faf6; border-color: #b7d2c0; }
+.diary-index-row.is-current { background: #ecf6ef; border-color: #88bd9d; }
+.diary-index-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.diary-index-top strong { font-size: 14px; color: #174937; }
+.diary-index-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.diary-badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #eef4f0; color: #466658; }
+.diary-badge.is-summary { background: #e1f1e6; color: #1e5c3e; }
+.diary-badge.is-log { background: #f6eed8; color: #6d5218; }
+.diary-index-title { font-size: 13px; font-weight: 650; color: #214e3a; overflow-wrap: anywhere; }
+.diary-index-snippet { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 920px) {
+  .diary-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .diary-page .page-heading { margin-bottom: 14px; }
+  .diary-toolbar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .diary-search { order: -1; flex: none; width: 100%; }
+  .diary-search input { font-size: 16px; }
+  .diary-controls { width: 100%; }
+  .diary-mode-tabs { width: 100%; }
+  .diary-log-form textarea, .diary-log-edit-form textarea { font-size: 16px; }
+  .diary-log-form-actions { flex-direction: column; align-items: stretch; }
+  .diary-log-form-actions .button { width: 100%; }
+  .diary-index-snippet { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+
 /* 巨人の観戦記録：試合を上部で切り替える、余白を抑えた画面 */
 .baseball-heading{margin:0 0 8px}
 .baseball-heading h1{font-size:clamp(21px,2.1vw,27px);margin:0;color:#174637;line-height:1.25}
@@ -1920,6 +2021,9 @@ function createLifeLog({storage,render,toast,download,icon,escapeHTML:esc,getTim
   return {
     page:pageHTML,
     home,
+    getRecords:currentRecords,
+    getHealth:currentHealth,
+    openRecord,
     onStorage(event){if(event.key===LIFE_KEY||event.key===SAMSUNG_HEALTH_KEY||event.key===null){store.reload();healthStore.reload();render();}},
     change(target){
       if(target.id==='life-import-unescape'){try{importData=lifeParseCSV(importCSVText,{decodeEscapes:target.checked});importPreview();$life('#life-import-error').textContent='';}catch(error){$life('#life-import-error').textContent=error.message;}return true;}
@@ -1973,7 +2077,7 @@ const HABITS = Object.freeze([
   {id:'daily', label:'今日の記録'},
 ]);
 const workspaceFresh = () => ({
-  format:'toki-workspace',version:1,projects:[],tasks:[],notes:[],prompts:[],templates:[],links:[],events:[],reviews:[],quickNotes:[],focusDays:{},habits:{},hiddenProjects:[],deletedTaskIds:[]
+  format:'toki-workspace',version:1,projects:[],tasks:[],notes:[],prompts:[],templates:[],links:[],events:[],reviews:[],quickNotes:[],diaryLogs:[],focusDays:{},habits:{},hiddenProjects:[],deletedTaskIds:[]
 });
 const validClock = v => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const validTimestamp = v => !v || Number.isFinite(Date.parse(v));
@@ -2100,6 +2204,17 @@ function workspaceValidate(value){
     quickIds.add(id);
     return {id,body,createdAt,updatedAt,taskId};
   });
+  // 日記画面から日ごとに残す「気になったこと」ログ。既存バックアップ互換のため任意項目。
+  const diaryRows=value.diaryLogs??[];
+  if(!Array.isArray(diaryRows)||diaryRows.length>10000)throw Error('日記ログの件数が不正です。');
+  const diaryIds=new Set();
+  out.diaryLogs=diaryRows.map(item=>{
+    if(!item||typeof item!=='object'||Array.isArray(item))throw Error('日記ログの内容が不正です。');
+    const id=str(item.id,160,true),date=str(item.date,10,true),body=str(item.body,2000,true),createdAt=str(item.createdAt,40,true),updatedAt=str(item.updatedAt,40,true);
+    if(diaryIds.has(id)||!validDay(date)||!Number.isFinite(Date.parse(createdAt))||!Number.isFinite(Date.parse(updatedAt)))throw Error('日記ログの日付・IDまたは日時が不正です。');
+    diaryIds.add(id);
+    return {id,date,body,createdAt,updatedAt};
+  });
   const raw=value.habits??{};
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length>5000)throw Error('習慣の履歴が不正です。');
   const allowed=new Set(HABITS.map(x=>x.id)),habits={};
@@ -2137,17 +2252,17 @@ function quickNoteTaskTitle(body){
 }
 function workspaceChange(current,type,payload,id,makeId){
   current=workspaceValidate(current);
-  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1},type))throw Error('種類が不正です。');
+  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1,diaryLogs:1},type))throw Error('種類が不正です。');
   const old=id?current[type].find(x=>x.id===id):null;
   if(id&&!old)throw Error('編集対象が見つかりません。再読み込みしてください。');
-  if(type==='quickNotes'&&(!old||Object.hasOwn(payload,'body'))&&(!payload.body||!payload.body.trim()))throw Error('メモを入力してください。');
+  if((type==='quickNotes'||type==='diaryLogs')&&(!old||Object.hasOwn(payload,'body'))&&(!payload.body||!payload.body.trim()))throw Error(type==='diaryLogs'?'気になったことを入力してください。':'メモを入力してください。');
   const now=new Date().toISOString();
   const item={...old,...payload,id:old?.id||makeId(),createdAt:old?.createdAt||now,updatedAt:now};
   return workspaceValidate({...current,[type]:old?current[type].map(x=>x.id===id?item:x):[...current[type],item]});
 }
 function workspaceDelete(current,type,id){
   current=workspaceValidate(current);
-  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1},type))throw Error('種類が不正です。');
+  if(!Object.hasOwn({projects:1,tasks:1,notes:1,prompts:1,templates:1,links:1,events:1,reviews:1,quickNotes:1,diaryLogs:1},type))throw Error('種類が不正です。');
   if(type==='tasks'&&!current.tasks.some(t=>t.id===id))throw Error('削除するタスクが見つかりません。');
   return workspaceValidate({...current,[type]:current[type].filter(x=>x.id!==id),
     ...(type==='tasks'?{deletedTaskIds:[...current.deletedTaskIds,id],focusDays:Object.fromEntries(Object.entries(current.focusDays).map(([day,ids])=>[day,ids.filter(x=>x!==id)]).filter(([,ids])=>ids.length)),quickNotes:current.quickNotes.map(n=>n.taskId===id?{...n,taskId:'',updatedAt:new Date().toISOString()}:n)}:{})});
@@ -2578,7 +2693,7 @@ function collectCloudData(storage){
   const sections={};for(const key of CLOUD_KEYS)sections[key]=storage.getItem(key)||defaults[key];
   return validateCloudData({format:CLOUD_MARKER,version:1,sections});
 }
-function nonEmptyCloudData(data){const s=data.sections;return [JSON.parse(s[KEY]).records.length,JSON.parse(s[LIFE_KEY]).records.length,JSON.parse(s[SAMSUNG_HEALTH_KEY]).records.length,JSON.parse(s[WORKSPACE_KEY]).projects.length,JSON.parse(s[WORKSPACE_KEY]).tasks.length,JSON.parse(s[WORKSPACE_KEY]).notes.length,(JSON.parse(s[WORKSPACE_KEY]).quickNotes||[]).length,JSON.parse(s[WORKSPACE_KEY]).prompts.length,(JSON.parse(s[WORKSPACE_KEY]).templates||[]).length,(JSON.parse(s[WORKSPACE_KEY]).links||[]).length,(JSON.parse(s[WORKSPACE_KEY]).events||[]).length,(JSON.parse(s[WORKSPACE_KEY]).reviews||[]).length,Object.keys(JSON.parse(s[WORKSPACE_KEY]).focusDays||{}).length,(JSON.parse(s[WORKSPACE_KEY]).hiddenProjects||[]).length,Object.keys(JSON.parse(s[WORKSPACE_KEY]).habits||{}).length].some(Boolean)||!!Object.values(JSON.parse(s[SLEEP_PRESET_KEY]).weekdays||{}).some(v=>v.wake||v.bed);}
+function nonEmptyCloudData(data){const s=data.sections;return [JSON.parse(s[KEY]).records.length,JSON.parse(s[LIFE_KEY]).records.length,JSON.parse(s[SAMSUNG_HEALTH_KEY]).records.length,JSON.parse(s[WORKSPACE_KEY]).projects.length,JSON.parse(s[WORKSPACE_KEY]).tasks.length,JSON.parse(s[WORKSPACE_KEY]).notes.length,(JSON.parse(s[WORKSPACE_KEY]).quickNotes||[]).length,(JSON.parse(s[WORKSPACE_KEY]).diaryLogs||[]).length,JSON.parse(s[WORKSPACE_KEY]).prompts.length,(JSON.parse(s[WORKSPACE_KEY]).templates||[]).length,(JSON.parse(s[WORKSPACE_KEY]).links||[]).length,(JSON.parse(s[WORKSPACE_KEY]).events||[]).length,(JSON.parse(s[WORKSPACE_KEY]).reviews||[]).length,Object.keys(JSON.parse(s[WORKSPACE_KEY]).focusDays||{}).length,(JSON.parse(s[WORKSPACE_KEY]).hiddenProjects||[]).length,Object.keys(JSON.parse(s[WORKSPACE_KEY]).habits||{}).length].some(Boolean)||!!Object.values(JSON.parse(s[SLEEP_PRESET_KEY]).weekdays||{}).some(v=>v.wake||v.bed);}
 
 // Conservative synchronization: compare-and-swap on the server; no silent last-writer-wins.
 function createCloudSync({storage,fetcher=globalThis.fetch,download,onApply,onStatus,onUnauthorized,backupDecorator,api='/api/state',loc=location}){
@@ -3642,7 +3757,11 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     if(t.repeat)selectedTask=next.tasks.find(x=>x.routineId===(t.routineId||t.id)&&x.status!=='done')?.id||'';
     save(next);
   }
-  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
+  function addDiaryLog(date,body){save(workspaceChange(value,'diaryLogs',{date,body},'',uid));}
+  function updateDiaryLog(id,body){save(workspaceChange(value,'diaryLogs',{body},id,uid));}
+  function deleteDiaryLog(id){save(workspaceDelete(value,'diaryLogs',id));}
+  function toggleHabit(day,habitId){save(workspaceToggleHabit(value,day,habitId));}
+  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,addDiaryLog,updateDiaryLog,deleteDiaryLog,toggleHabit,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
 }
 
 // This component is intentionally independent of the existing task and quick-note stores.
@@ -3932,6 +4051,628 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   return `<section class="panel"><div class="panel-heading"><h2>Notionのタスク同期</h2><a class="text-button" href="#share">同期設定${conflicts.length?`（要確認 ${conflicts.length}件）`:''}</a></div><div class="workspace-actions"><button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button><span role="status">${esc(syncStatus)}</span></div></section>`;
  }
  return {page,homeSync,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
+}
+
+
+function createDiary({
+  escapeHTML: esc,
+  render,
+  toast,
+  icon,
+  getTimeRecords = () => [],
+  lifeLog,
+  workspace,
+  startRecord,
+  localDate,
+  validDate,
+  shiftDate
+}) {
+  const SUMMARY_DB_URL = 'https://app.notion.com/p/85209f03f2f44d1793e66a2f8052b64c';
+  let anchor = localDate();
+  let mode = 'day';
+  let search = '';
+  let items = [];
+  let loaded = false;
+  let busy = false;
+  let message = '';
+  let pageBodies = new Map();
+  let draftBody = '';
+  let editingId = '';
+  let editDraft = '';
+  let listPage = 1;
+
+  const isOffline = () => typeof location !== 'undefined' && location.protocol === 'file:';
+  const safeLink = url => typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '';
+  const fmtNum = n => n === null || n === undefined ? '—' : String(Number(n.toFixed(2)));
+  const fmtInt = n => n === null || n === undefined ? '—' : Math.round(n).toLocaleString('ja-JP');
+  const fmtMinutes = m => {
+    if (!m) return '0分';
+    const h = Math.floor(m / 60), min = m % 60;
+    return `${h ? h + '時間' : ''}${min ? min + '分' : ''}`;
+  };
+  const fmtClock = iso => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (!Number.isFinite(+d)) return '';
+    return d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'});
+  };
+  const displayDate = day => `${day.replaceAll('-', '/')}（${lifeWeekday(day)}）`;
+
+  async function api(url) {
+    const res = await fetch(url, {credentials: 'same-origin', cache: 'no-store'});
+    const data = await res.json().catch(() => ({error: 'サーバーの応答を読み込めません。'}));
+    if (!res.ok) throw Error(data.error || 'Notionの運営まとめを取得できませんでした。');
+    return data;
+  }
+
+  async function loadBody(pageId, force = false) {
+    if (!pageId || isOffline()) return;
+    if (!force && pageBodies.has(pageId)) return;
+    pageBodies.set(pageId, {loading: true});
+    render();
+    try {
+      const data = await api('/api/notion/daily-summary?page_id=' + encodeURIComponent(pageId));
+      pageBodies.set(pageId, {
+        loading: false,
+        blocks: Array.isArray(data.blocks) ? data.blocks : [],
+        truncated: !!data.truncated,
+        editedAt: data.editedAt || ''
+      });
+    } catch (e) {
+      pageBodies.set(pageId, {loading: false, error: e.message || '本文を取得できませんでした。'});
+    }
+    render();
+  }
+
+  function ensureBodiesForDate(day, force = false) {
+    if (!loaded || isOffline()) return;
+    const matches = items.filter(x => x.date === day);
+    for (const item of matches) loadBody(item.id, force);
+  }
+
+  async function loadSummaries() {
+    if (busy) return;
+    if (isOffline()) {
+      toast('オフライン版ではNotionの運営まとめを取得できません。Cloudflare版でログインしてご利用ください。');
+      return;
+    }
+    busy = true;
+    message = 'Notionから今日の運営まとめを取得しています…';
+    render();
+    try {
+      const data = await api('/api/notion/daily-summary');
+      items = Array.isArray(data.items) ? data.items : [];
+      pageBodies.clear();
+      loaded = true;
+      message = `今日の運営まとめを ${items.length}件取得しました。`;
+      busy = false;
+      render();
+      ensureBodiesForDate(anchor, true);
+    } catch (e) {
+      busy = false;
+      message = e.message || '運営まとめの取得に失敗しました。';
+      toast(message);
+      render();
+    }
+  }
+
+  function runsHTML(runs = []) {
+    return (Array.isArray(runs) ? runs : []).map(x => {
+      let s = esc(x.text || '');
+      if (x.code) s = '<code>' + s + '</code>';
+      if (x.bold) s = '<strong>' + s + '</strong>';
+      if (x.italic) s = '<em>' + s + '</em>';
+      if (x.underline) s = '<u>' + s + '</u>';
+      if (x.strikethrough) s = '<s>' + s + '</s>';
+      const link = safeLink(x.href);
+      return link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + s + '</a>' : s;
+    }).join('');
+  }
+
+  function blockHTML(block) {
+    const type = block.type || '';
+    const inner = runsHTML(block.runs);
+    const children = (block.children || []).map(blockHTML).join('');
+    let html = '';
+    if (/^heading_[123]$/.test(type)) {
+      const tag = {heading_1: 'h4', heading_2: 'h5', heading_3: 'h6'}[type];
+      html = `<${tag}>${inner}</${tag}>`;
+    } else if (type === 'bulleted_list_item') {
+      html = `<div class="notion-block-list">• <span>${inner}</span></div>`;
+    } else if (type === 'numbered_list_item') {
+      html = `<div class="notion-block-list">– <span>${inner}</span></div>`;
+    } else if (type === 'to_do') {
+      html = `<div class="notion-block-list"><input type="checkbox" disabled ${block.checked ? 'checked' : ''} aria-label="Notionのチェック項目"> <span>${inner}</span></div>`;
+    } else if (type === 'toggle') {
+      html = `<div class="notion-block-toggle">▸ ${inner}</div>`;
+    } else if (type === 'quote') {
+      html = `<blockquote>${inner}</blockquote>`;
+    } else if (type === 'callout') {
+      html = `<aside>${esc(block.icon || '💡')} ${inner}</aside>`;
+    } else if (type === 'code') {
+      html = `<pre><code>${inner}</code></pre>`;
+    } else if (type === 'divider') {
+      html = '<hr>';
+    } else if (type === 'table') {
+      html = `<div class="notion-block-table"><table><tbody>${children}</tbody></table></div>`;
+    } else if (type === 'table_row') {
+      html = `<tr>${(block.cells || []).map(cell => `<td>${runsHTML(cell)}</td>`).join('')}</tr>`;
+    } else if (type === 'image' || type === 'file' || type === 'pdf' || type === 'video') {
+      const link = safeLink(block.url);
+      const label = type === 'image' ? '画像を開く' : type === 'pdf' ? 'PDFを開く' : type === 'video' ? '動画を開く' : 'ファイルを開く';
+      html = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${label}</a>` : '<span class="muted">添付ファイル</span>';
+      if (block.caption?.length) html += `<div class="muted">${runsHTML(block.caption)}</div>`;
+    } else if (type === 'bookmark' || type === 'embed' || type === 'link_preview') {
+      const link = safeLink(block.url);
+      html = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${inner || esc(link)}</a>` : inner;
+    } else if (type === 'child_page' || type === 'child_database') {
+      html = '<p class="muted">Notionの子ページ（Notionで開いて確認してください）</p>';
+    } else if (type === 'column_list' || type === 'column' || type === 'synced_block' || type === 'unsupported') {
+      html = '';
+    } else {
+      html = inner ? `<p>${inner}</p>` : '';
+    }
+    if (type === 'table' || type === 'table_row') return html;
+    return `<div class="notion-page-block">${html}${children ? `<div class="notion-page-children">${children}</div>` : ''}</div>`;
+  }
+
+  function summaryBodyHTML(pageId) {
+    const state = pageBodies.get(pageId);
+    if (!state || state.loading) {
+      return '<div class="notion-page-body diary-notion-body"><p class="muted" role="status">運営まとめの内容を読み込み中…</p></div>';
+    }
+    if (state.error) {
+      return `<div class="notion-page-body diary-notion-body"><p class="error" role="alert">${esc(state.error)}</p><button type="button" class="button secondary" data-diary-body-retry="${esc(pageId)}">内容を再取得</button></div>`;
+    }
+    return `<div class="notion-page-body diary-notion-body">
+      <h4>今日のまとめ本文</h4>
+      ${state.blocks.length ? state.blocks.map(blockHTML).join('') : '<p class="muted">本文の記載はありません。</p>'}
+      ${state.truncated ? '<p class="muted">本文が長いため一部省略しています。残りはNotionで確認してください。</p>' : ''}
+    </div>`;
+  }
+
+  function summaryPanel() {
+    const dayItems = items.filter(x => x.date === anchor);
+    const latest = items.find(x => x.date);
+    return `<section class="panel diary-summary-panel" aria-label="今日の運営まとめ">
+      <div class="panel-heading">
+        <div>
+          <h2>今日の運営まとめ</h2>
+          <small>Notion「今日の運営まとめ」DB（閲覧専用）</small>
+        </div>
+        <a class="text-button" href="${SUMMARY_DB_URL}" target="_blank" rel="noopener noreferrer">Notion DBを開く</a>
+      </div>
+      ${isOffline()
+        ? '<p class="muted">オフライン版ではNotionの運営まとめを取得できません。Cloudflare版ログイン時に取得・閲覧できます。</p>'
+        : !loaded
+          ? `<div class="diary-summary-prompt">
+              <p class="muted">手動取得方式です。ボタンを押すと、Notionから「今日の運営まとめ」と中の内容を取得して表示します。</p>
+              <button type="button" class="button primary" data-diary-action="load" ${busy ? 'disabled' : ''}>${busy ? '取得中…' : '今日の運営まとめを取得'}</button>
+            </div>`
+          : dayItems.length
+            ? dayItems.map(item => `<article class="diary-summary-entry">
+                <div class="diary-summary-head">
+                  <h3>${esc(item.title)}</h3>
+                  ${item.url ? `<a class="text-button" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">Notionで開く</a>` : ''}
+                </div>
+                <div class="diary-summary-tags">
+                  ${item.category ? `<span class="diary-chip diary-chip-kind">${esc(item.category)}</span>` : ''}
+                  ${(item.fields || []).map(f => `<span class="diary-chip">${esc(f)}</span>`).join('')}
+                </div>
+                ${item.summary ? `<div class="diary-summary-overview"><strong>概要</strong><p>${esc(item.summary)}</p></div>` : ''}
+                ${summaryBodyHTML(item.id)}
+              </article>`).join('')
+            : `<div class="diary-empty-inline">
+                <p class="muted">${anchor === localDate() ? '今日の運営まとめはまだ登録されていません。' : 'この日の運営まとめはありません。'}</p>
+                ${latest && latest.date !== anchor ? `<button type="button" class="button secondary" data-diary-jump="${esc(latest.date)}">最新のまとめ（${esc(latest.date.replaceAll('-', '/'))}）を見る</button>` : ''}
+              </div>`}
+      ${message ? `<p class="diary-status-note" role="status">${esc(message)}</p>` : ''}
+    </section>`;
+  }
+
+  function logsPanel() {
+    const logs = (workspace.get().diaryLogs || [])
+      .filter(x => x.date === anchor)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    return `<section class="panel diary-logs-panel" aria-label="気になったこと・日記ログ">
+      <div class="panel-heading">
+        <div>
+          <h2>気になったこと・ログ</h2>
+          <small>${logs.length ? `${logs.length}件` : 'その日の気づきや補足を記録'}</small>
+        </div>
+      </div>
+      <form id="diary-log-form" class="diary-log-form">
+        <label class="visually-hidden" for="diary-log-input">気になったこと</label>
+        <textarea id="diary-log-input" name="body" rows="3" maxlength="2000" placeholder="この日を振り返って気になったこと、残しておきたいメモを記入…">${esc(draftBody)}</textarea>
+        <div class="diary-log-form-actions">
+          <small class="muted">${displayDate(anchor)} に保存（D1同期・バックアップ対象）</small>
+          <button type="submit" class="button primary">${icon('plus')}ログを残す</button>
+        </div>
+      </form>
+      <div class="diary-log-list">
+        ${logs.length ? logs.map(log => editingId === log.id
+          ? `<form class="diary-log-edit-form" data-diary-edit-form="${esc(log.id)}">
+              <textarea name="body" rows="3" maxlength="2000" required>${esc(editDraft)}</textarea>
+              <div class="diary-log-item-actions">
+                <button type="submit" class="button primary">保存</button>
+                <button type="button" class="button secondary" data-diary-action="cancel-edit">キャンセル</button>
+              </div>
+            </form>`
+          : `<article class="diary-log-item">
+              <div class="diary-log-item-body">
+                <p>${esc(log.body)}</p>
+                <small class="muted">${esc(fmtClock(log.createdAt) || log.date)}${log.updatedAt && log.updatedAt !== log.createdAt ? '（編集済）' : ''}</small>
+              </div>
+              <div class="diary-log-item-actions">
+                <button type="button" class="icon-button" data-diary-edit="${esc(log.id)}" aria-label="ログを編集">${icon('edit')}</button>
+                <button type="button" class="icon-button" data-diary-delete="${esc(log.id)}" aria-label="ログを削除">${icon('trash')}</button>
+              </div>
+            </article>`).join('')
+          : '<p class="muted diary-empty-copy">この日の気になったことログはまだありません。</p>'}
+      </div>
+    </section>`;
+  }
+
+  function lifePanel() {
+    const r = (lifeLog?.getRecords?.() || []).find(x => x.date === anchor);
+    const h = (lifeLog?.getHealth?.() || []).find(x => x.date === anchor);
+    if (!r && !h) {
+      return `<section class="panel diary-side-panel" aria-label="この日の生活ログ">
+        <div class="panel-heading">
+          <h2>生活ログ</h2>
+          <a class="text-button" href="#life-log">生活ログ画面</a>
+        </div>
+        <p class="muted diary-empty-copy">この日の生活ログはまだありません。</p>
+        <button type="button" class="button secondary" data-diary-life-edit="${esc(anchor)}">${icon('plus')}この日の生活ログを記録</button>
+      </section>`;
+    }
+
+    const coreMetrics = r ? [
+      ['睡眠', r.sleep !== null ? `${fmtNum(r.sleep)}時間` : '—'],
+      ['体調', r.condition !== null ? `${fmtNum(r.condition)} / 5` : '—'],
+      ['気分', r.mood !== null ? `${fmtNum(r.mood)} / 5` : '—'],
+      ['疲労感', r.fatigue !== null ? `${fmtNum(r.fatigue)} / 5` : '—']
+    ] : [];
+    const extraMetrics = [];
+    if (r?.walk !== null && r?.walk !== undefined) extraMetrics.push(`歩いた時間 ${fmtNum(r.walk)}分`);
+    if (r?.exercise !== null && r?.exercise !== undefined) extraMetrics.push(`運動 ${fmtNum(r.exercise)}分`);
+    if (r?.wake || r?.bed) extraMetrics.push(`起床 ${r.wake ? r.wake.slice(0, 5) : '—'} / 前日就寝 ${r.bed ? r.bed.slice(0, 5) : '—'}`);
+    if (r?.temperature !== null && r?.temperature !== undefined) extraMetrics.push(`体温 ${fmtNum(r.temperature)}℃`);
+    if (h) extraMetrics.push(`歩数 ${fmtInt(h.steps)}歩（${fmtNum(h.distanceKm)}km）`);
+
+    const mealFields = LIFE_FIELDS.filter(f => ['breakfast', 'lunch', 'dinner'].includes(f.key) && r?.[f.key]);
+    const choiceFields = LIFE_FIELDS.filter(f => f.type === 'choice' && r?.[f.key]);
+    const textFields = LIFE_FIELDS.filter(f => f.group === 2 && f.type === 'text' && r?.[f.key]);
+
+    return `<section class="panel diary-side-panel" aria-label="この日の生活ログ">
+      <div class="panel-heading">
+        <h2>生活ログ</h2>
+        <button type="button" class="text-button" data-diary-life-edit="${esc(anchor)}">${icon('edit')}${r ? '編集' : '記録する'}</button>
+      </div>
+      ${coreMetrics.length ? `<div class="diary-kpi-grid">${coreMetrics.map(([label, val]) => `<div class="diary-kpi"><span>${label}</span><strong>${esc(val)}</strong></div>`).join('')}</div>` : ''}
+      ${extraMetrics.length ? `<div class="diary-meta-chips">${extraMetrics.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+      ${textFields.length ? `<dl class="diary-life-notes">${textFields.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(r[f.key])}</dd></div>`).join('')}</dl>` : ''}
+      ${(mealFields.length || choiceFields.length) ? `<details class="diary-life-details"><summary>食事・生活チェックを見る</summary>
+        ${mealFields.length ? `<dl class="diary-life-notes">${mealFields.map(f => `<div><dt>${esc(f.label)}</dt><dd>${esc(r[f.key])}</dd></div>`).join('')}</dl>` : ''}
+        ${choiceFields.length ? `<div class="diary-meta-chips">${choiceFields.map(f => `<span>${esc(f.label)}：${esc(r[f.key])}</span>`).join('')}</div>` : ''}
+      </details>` : ''}
+    </section>`;
+  }
+
+  function habitsPanel() {
+    const doneIds = new Set(workspace.get().habits?.[anchor] || []);
+    return `<section class="panel diary-side-panel" aria-label="この日の習慣チェック">
+      <div class="panel-heading">
+        <h2>習慣チェック</h2>
+        <small>${doneIds.size} / ${HABITS.length}</small>
+      </div>
+      <div class="diary-habit-grid">
+        ${HABITS.map(h => {
+          const checked = doneIds.has(h.id);
+          return `<label class="habit-item diary-habit-item ${checked ? 'done' : ''}">
+            <input type="checkbox" data-diary-habit="${esc(h.id)}" ${checked ? 'checked' : ''}>
+            <span>${esc(h.label)}</span>
+          </label>`;
+        }).join('')}
+      </div>
+    </section>`;
+  }
+
+  function timePanel() {
+    const records = getTimeRecords()
+      .filter(r => !r.deleted && r.date === anchor)
+      .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99') || a.createdAt.localeCompare(b.createdAt));
+    const total = records.reduce((sum, r) => sum + (Number(r.minutes) || 0), 0);
+
+    return `<section class="panel diary-side-panel" aria-label="この日の時間記録">
+      <div class="panel-heading">
+        <div>
+          <h2>時間記録</h2>
+          <small>${records.length ? `${records.length}件 ・ 合計 ${fmtMinutes(total)}` : '記録なし'}</small>
+        </div>
+        <button type="button" class="text-button" data-diary-add-time="${esc(anchor)}">${icon('plus')}記録</button>
+      </div>
+      ${records.length
+        ? `<ul class="diary-time-list">${records.map(r => `<li>
+            <div class="diary-time-head">
+              <strong>${esc(r.activity)}</strong>
+              <span>${fmtMinutes(r.minutes)}</span>
+            </div>
+            <div class="diary-time-meta">${esc(r.project)}${r.startTime || r.endTime ? ` ・ ${esc(r.startTime || '')}${r.startTime && r.endTime ? '〜' : ''}${esc(r.endTime || '')}` : ''}</div>
+            ${r.note ? `<p class="diary-time-note">${esc(r.note)}</p>` : ''}
+            ${r.issues ? `<p class="diary-time-sub"><strong>気づき・課題：</strong>${esc(r.issues)}</p>` : ''}
+          </li>`).join('')}</ul>`
+        : '<p class="muted diary-empty-copy">この日の時間記録はまだありません。</p>'}
+    </section>`;
+  }
+
+  function buildDayIndex() {
+    const map = new Map();
+    const ensure = day => {
+      if (!validDate(day)) return null;
+      if (!map.has(day)) map.set(day, {date: day, summaries: [], logs: [], life: null, health: null, times: [], habits: []});
+      return map.get(day);
+    };
+    for (const s of items) { const row = ensure(s.date); if (row) row.summaries.push(s); }
+    for (const l of (workspace.get().diaryLogs || [])) { const row = ensure(l.date); if (row) row.logs.push(l); }
+    for (const r of (lifeLog?.getRecords?.() || [])) { const row = ensure(r.date); if (row) row.life = r; }
+    for (const h of (lifeLog?.getHealth?.() || [])) { const row = ensure(h.date); if (row) row.health = h; }
+    for (const t of getTimeRecords().filter(r => !r.deleted)) { const row = ensure(t.date); if (row) row.times.push(t); }
+    for (const [day, ids] of Object.entries(workspace.get().habits || {})) {
+      if (ids?.length) { const row = ensure(day); if (row) row.habits = ids; }
+    }
+    return [...map.values()].sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  function matchesSearch(dayRow, q) {
+    if (!q) return true;
+    const needle = q.toLocaleLowerCase();
+    const parts = [dayRow.date, dayRow.date.replaceAll('-', '/')];
+    for (const s of dayRow.summaries) parts.push(s.title, s.summary, ...(s.fields || []));
+    for (const l of dayRow.logs) parts.push(l.body);
+    if (dayRow.life) {
+      for (const f of LIFE_FIELDS.filter(x => x.type === 'text')) parts.push(dayRow.life[f.key] || '');
+    }
+    for (const t of dayRow.times) parts.push(t.project, t.activity, t.note, t.issues || '', t.nextAction || '');
+    return parts.join(' ').toLocaleLowerCase().includes(needle);
+  }
+
+  function listHTML() {
+    const q = search.trim();
+    const rows = buildDayIndex().filter(row => matchesSearch(row, q));
+    const perPage = 15;
+    const pages = Math.max(1, Math.ceil(rows.length / perPage));
+    listPage = Math.min(Math.max(listPage, 1), pages);
+    const slice = rows.slice((listPage - 1) * perPage, listPage * perPage);
+
+    return `<section class="panel diary-list-panel" aria-label="日記の振り返り一覧">
+      <div class="panel-heading">
+        <div>
+          <h2>${q ? `「${esc(q)}」の検索結果` : '記録のある日一覧'}</h2>
+          <small>${rows.length}日分${!loaded && !isOffline() ? '（運営まとめを検索に含めるには上部から取得してください）' : ''}</small>
+        </div>
+      </div>
+      ${slice.length
+        ? `<div class="diary-index-list">${slice.map(row => {
+            const totalMin = row.times.reduce((s, r) => s + (Number(r.minutes) || 0), 0);
+            const firstSummary = row.summaries[0];
+            const snippet = firstSummary?.summary
+              || row.logs[0]?.body
+              || row.life?.oneLine
+              || row.life?.reflection
+              || row.times.map(t => t.activity).slice(0, 3).join(' / ')
+              || '';
+            return `<button type="button" class="diary-index-row ${row.date === anchor ? 'is-current' : ''}" data-diary-jump="${esc(row.date)}">
+              <div class="diary-index-top">
+                <strong>${displayDate(row.date)}</strong>
+                <div class="diary-index-badges">
+                  ${row.summaries.length ? '<span class="diary-badge is-summary">運営まとめ</span>' : ''}
+                  ${row.logs.length ? `<span class="diary-badge is-log">ログ ${row.logs.length}</span>` : ''}
+                  ${row.life ? '<span class="diary-badge">生活ログ</span>' : ''}
+                  ${totalMin ? `<span class="diary-badge">${fmtMinutes(totalMin)}</span>` : ''}
+                  ${row.habits.length ? `<span class="diary-badge">習慣 ${row.habits.length}/${HABITS.length}</span>` : ''}
+                </div>
+              </div>
+              ${firstSummary ? `<div class="diary-index-title">${esc(firstSummary.title)}</div>` : ''}
+              ${snippet ? `<p class="diary-index-snippet">${esc(snippet)}</p>` : ''}
+            </button>`;
+          }).join('')}</div>`
+        : `<p class="empty-state">${q ? '条件に合う日の記録が見つかりませんでした。' : 'まだ記録がありません。'}</p>`}
+      ${pages > 1 ? `<div class="pagination">
+        <button type="button" class="button secondary" data-diary-list-page="-1" ${listPage <= 1 ? 'disabled' : ''}>前へ</button>
+        <span>${listPage} / ${pages}</span>
+        <button type="button" class="button secondary" data-diary-list-page="1" ${listPage >= pages ? 'disabled' : ''}>次へ</button>
+      </div>` : ''}
+    </section>`;
+  }
+
+  function page() {
+    return `<div class="diary-page">
+      <header class="page-heading">
+        <div>
+          <h1>日記</h1>
+          <p>今日の運営まとめ・生活ログ・時間・習慣・気づきを1日ごとに確認できます。</p>
+        </div>
+        <div class="diary-head-actions">
+          ${!isOffline() ? `<button type="button" class="button ${loaded ? 'secondary' : 'primary'}" data-diary-action="load" ${busy ? 'disabled' : ''}>${busy ? '取得中…' : loaded ? '運営まとめを更新' : '今日の運営まとめを取得'}</button>` : ''}
+        </div>
+      </header>
+      <div class="diary-toolbar">
+        <div class="search diary-search">
+          ${icon('search')}
+          <input id="diary-search" type="search" value="${esc(search)}" aria-label="日記を検索" placeholder="運営まとめ・生活ログ・活動・メモを検索">
+        </div>
+        <div class="diary-controls">
+          <div class="segmented diary-mode-tabs" role="group" aria-label="日記の表示切替">
+            <button type="button" data-diary-mode="day" class="${mode === 'day' ? 'active' : ''}" aria-pressed="${mode === 'day'}">日別</button>
+            <button type="button" data-diary-mode="list" class="${mode === 'list' ? 'active' : ''}" aria-pressed="${mode === 'list'}">一覧</button>
+          </div>
+          ${mode === 'day' ? `<div class="date-control">
+            <button type="button" class="icon-button" data-diary-shift="-1" aria-label="前の日">${icon('left')}</button>
+            <div class="date-input-wrap">${icon('calendar')}<span>${displayDate(anchor)}</span><input id="diary-anchor" type="date" value="${anchor}" min="1900-01-01" max="2200-12-31" aria-label="日記の日付を選択"></div>
+            <button type="button" class="icon-button" data-diary-shift="1" aria-label="次の日">${icon('right')}</button>
+          </div>
+          <button type="button" class="text-button" data-diary-action="today">今日</button>` : ''}
+        </div>
+      </div>
+      ${mode === 'list'
+        ? listHTML()
+        : `<div class="diary-layout">
+            <div class="diary-main-col">${summaryPanel()}${logsPanel()}</div>
+            <div class="diary-side-col">${lifePanel()}${habitsPanel()}${timePanel()}</div>
+          </div>`}
+    </div>`;
+  }
+
+  function jumpToDate(day) {
+    if (!validDate(day)) return;
+    anchor = day;
+    mode = 'day';
+    editingId = '';
+    editDraft = '';
+    render();
+    ensureBodiesForDate(anchor);
+  }
+
+  function click(button) {
+    const b = button.dataset;
+    if (b.diaryMode) {
+      mode = b.diaryMode;
+      listPage = 1;
+      render();
+      if (mode === 'day') ensureBodiesForDate(anchor);
+      return true;
+    }
+    if (b.diaryShift) {
+      const next = shiftDate('day', anchor, Number(b.diaryShift));
+      if (validDate(next)) jumpToDate(next);
+      return true;
+    }
+    if (b.diaryJump) {
+      jumpToDate(b.diaryJump);
+      return true;
+    }
+    if (b.diaryListPage) {
+      listPage += Number(b.diaryListPage);
+      render();
+      return true;
+    }
+    if (b.diaryBodyRetry) {
+      loadBody(b.diaryBodyRetry, true);
+      return true;
+    }
+    if (b.diaryLifeEdit) {
+      lifeLog?.openRecord?.(b.diaryLifeEdit);
+      return true;
+    }
+    if (b.diaryAddTime) {
+      startRecord?.({date: b.diaryAddTime});
+      return true;
+    }
+    if (b.diaryEdit) {
+      const target = (workspace.get().diaryLogs || []).find(x => x.id === b.diaryEdit);
+      if (!target) { toast('編集対象のログが見つかりません。'); return true; }
+      editingId = target.id;
+      editDraft = target.body;
+      render();
+      return true;
+    }
+    if (b.diaryDelete) {
+      if (typeof confirm === 'function' && !confirm('このログを削除しますか？')) return true;
+      workspace.deleteDiaryLog(b.diaryDelete);
+      if (editingId === b.diaryDelete) { editingId = ''; editDraft = ''; }
+      toast('ログを削除しました。');
+      return true;
+    }
+    if (!b.diaryAction) return false;
+    if (b.diaryAction === 'load') loadSummaries();
+    else if (b.diaryAction === 'today') jumpToDate(localDate());
+    else if (b.diaryAction === 'cancel-edit') { editingId = ''; editDraft = ''; render(); }
+    return true;
+  }
+
+  function change(node) {
+    if (node.id === 'diary-anchor' && validDate(node.value)) {
+      jumpToDate(node.value);
+      return true;
+    }
+    if (node.dataset?.diaryHabit) {
+      try {
+        workspace.toggleHabit(anchor, node.dataset.diaryHabit);
+      } catch (e) {
+        toast(e.message);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function input(node) {
+    if (node.id === 'diary-search') {
+      search = node.value;
+      listPage = 1;
+      if (search.trim()) mode = 'list';
+      const pos = node.selectionStart;
+      render();
+      const field = document.querySelector('#diary-search');
+      field?.focus();
+      if (typeof pos === 'number') field?.setSelectionRange(pos, pos);
+      return true;
+    }
+    if (node.id === 'diary-log-input') {
+      draftBody = node.value;
+      return true;
+    }
+    if (node.closest?.('[data-diary-edit-form]') && node.name === 'body') {
+      editDraft = node.value;
+      return true;
+    }
+    return false;
+  }
+
+  function submit(event) {
+    const form = event.target;
+    if (form.id === 'diary-log-form') {
+      event.preventDefault();
+      try {
+        const body = String(form.elements.body?.value || '').trim();
+        if (!body) { toast('気になったことを入力してください。'); return true; }
+        workspace.addDiaryLog(anchor, body);
+        draftBody = '';
+        toast('日記ログを保存しました。');
+      } catch (e) {
+        toast(e.message);
+      }
+      return true;
+    }
+    if (form.dataset?.diaryEditForm) {
+      event.preventDefault();
+      try {
+        const id = form.dataset.diaryEditForm;
+        const body = String(form.elements.body?.value || '').trim();
+        if (!body) { toast('内容を入力してください。'); return true; }
+        workspace.updateDiaryLog(id, body);
+        editingId = '';
+        editDraft = '';
+        toast('日記ログを更新しました。');
+      } catch (e) {
+        toast(e.message);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  return {
+    page,
+    click,
+    change,
+    input,
+    submit,
+    loadSummaries,
+    getAnchor: () => anchor
+  };
 }
 
 // 観戦中の入力は試合ごとに分離し、未送信の文章はタブ内に保持する。
@@ -4663,6 +5404,7 @@ $('#task-record-yes').addEventListener('click',()=>{
 });
 const notion=createNotionUI({escapeHTML,render,toast,cloud:{status:()=>cloud.status(),refresh:()=>cloud.refresh()},workspace});
 const baseball=createBaseball({escapeHTML,render,toast});
+const diary=createDiary({escapeHTML,render,toast,icon,getTimeRecords:()=>data.records,lifeLog,workspace,startRecord:options=>openRecord('',options),localDate,validDate,shiftDate});
  const cloud=createCloudSync({storage:(()=>{try{return localStorage;}catch{return {getItem(){throw Error('端末保存を利用できません。');},setItem(){throw Error('端末保存を利用できません。');},removeItem(){}};}})(),download,backupDecorator:async snapshot=>{
   if(location.protocol==='file:'){
     toast('オフライン版では試合管理のD1データを取得できません。端末の記録のみ保存しました。');
@@ -4753,8 +5495,8 @@ function recordsPage(){
 }
 function sharePage(){return heading('設定','データ共有・バックアップ・Notionの同期管理。',false)+notion.settingsPanel()+`<div id="cloud-panel-container">${cloud.panel()}</div><div class="share-grid"><section class="panel share-panel"><h2>全データの一括バックアップ</h2><p>時間・生活・歩数・睡眠設定・タスク・予定・メモ・習慣・プロンプトに加え、試合・全選手成績・観戦メモ・Notion連携履歴も1つのJSONへ保存します。試合管理にはログイン済みのCloudflare版が必要です。</p><button class="button primary" data-cloud="backup">${icon('download')}全データをバックアップ</button><button class="button secondary" data-action="cloud-import">一括バックアップを復元</button><p class="muted">復元前に試合記録の追加・重複・競合を確認し、既存の試合やメモは上書きしません。タスク・生活記録の置換は別途確認します。</p><p class="muted">JSONには個人情報が含まれるため、他人と共有しないでください。</p></section><section class="panel share-panel"><h2>時間記録だけの書き出し・統合</h2><p>従来の時間記録のJSON/CSV書き出しと、別のファイルとの競合確認つき統合も残しています。</p><div class="download-row"><button class="button secondary" data-action="export">時間記録JSON</button><button class="button secondary" data-action="csv">CSV</button><button class="button secondary" data-action="import">時間記録を統合</button></div></section></div><section class="panel help"><h2>同期で困ったら</h2><p>クラウドと端末の内容が違う場合、自動的に上書きしません。先に「全データをバックアップ」で退避してから、クラウドの内容を読み込んでください。</p><p>接続できない場合や競合した場合は、その時点の端末の記録を消さず、保存と同期状態を確認します。複数端末が同じデータを編集すると、後からの保存は競合として停止されます。</p><p>持ち運び用HTMLはオフライン時に端末保存だけで動作します。ログイン・クラウド同期を利用するときはCloudflare上のHTTPS URLを使ってください。</p><button class="button secondary" data-action="portable">持ち運び用サイトHTML</button>${storageError?'<button class="button secondary" data-action="rescue">保存データの救出</button>':''}</section>`;}
 
-const journalTabs=[['journal','記録トップ','grid'],['records','時間記録','clock'],['life-log','生活ログ','calendar'],['habits','習慣','list'],['quick-notes','ひとことメモ','file'],['notion-memos','Notionメモ','file']];
-const parentRoutes={records:'journal','life-log':'journal',habits:'journal','quick-notes':'journal','notion-memos':'journal',templates:'tasks','notion-backlog':'tasks',notion:'tasks',prompts:'projects',links:'dashboard'};
+const journalTabs=[['journal','記録トップ','grid'],['diary','日記','file'],['records','時間記録','clock'],['life-log','生活ログ','calendar'],['habits','習慣','list'],['quick-notes','ひとことメモ','file'],['notion-memos','Notionメモ','file']];
+const parentRoutes={diary:'journal',records:'journal','life-log':'journal',habits:'journal','quick-notes':'journal','notion-memos':'journal',templates:'tasks','notion-backlog':'tasks',notion:'tasks',prompts:'projects',links:'dashboard'};
 function recordNav(current){return '<nav class="section-tabs" aria-label="記録の種類">'+journalTabs.map(([id,label])=>'<a href="#'+id+'" '+(current===id?'aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>';}
 function journalPage(){return heading('記録','時間・生活・習慣・メモをここから確認します。',false)+'<div class="journal-grid">'+journalTabs.slice(1).map(([id,label,ico])=>'<a class="panel journal-tile" href="#'+id+'">'+icon(ico)+'<strong>'+label+'</strong><span>開く →</span></a>').join('')+'</div>';}
 function subpageBack(current){const parents={templates:['tasks','タスクに戻る'],prompts:['projects','プロジェクトに戻る'],links:['dashboard','ホームに戻る'],'notion-backlog':['tasks','タスクに戻る'],notion:['tasks','タスクに戻る']};if(journalTabs.some(([id])=>id===current)&&current!=='journal')return recordNav(current);const p=parents[current];return p?'<nav class="section-tabs" aria-label="戻る"><a href="#'+p[0]+'">← '+p[1]+'</a></nav>':'';}
@@ -4768,9 +5510,9 @@ function syncSidebarGroups(nextView){
     if(current)group.open=true;
   });
 }
-function render(){const previousView=view;view=['dashboard','records','share','life-log','tasks','projects','habits','calendar','prompts','templates','links','quick-notes','notion','baseball','journal','notion-memos','notion-backlog'].includes(location.hash.slice(1))?location.hash.slice(1):location.hash==='#notes'?'projects':'dashboard';
+function render(){const previousView=view;view=['dashboard','records','share','life-log','tasks','projects','habits','calendar','prompts','templates','links','quick-notes','notion','baseball','journal','diary','notion-memos','notion-backlog'].includes(location.hash.slice(1))?location.hash.slice(1):location.hash==='#notes'?'projects':'dashboard';
   if(previousView!==view)routePositions.set(previousView,window.scrollY);
-  const navView=parentRoutes[view]||view;document.querySelectorAll('[data-nav]').forEach(el=>{el.classList.toggle('active',el.dataset.nav===navView);if(el.dataset.nav===navView)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});syncSidebarGroups(navView);$('#main').innerHTML=(!['ready','local','dirty','loading'].includes(cloud.status())?'<div class="notice storage-alert" role="alert">同期の確認が必要です。<a href="#share">バックアップ・同期設定を確認</a></div>':'')+(storageError?`<div class="notice storage-alert" role="alert">${escapeHTML(storageError)}</div>`:'')+subpageBack(view)+({dashboard,records:recordsPage,share:sharePage,journal:journalPage,'life-log':lifeLog.page,tasks:()=>workspace.tasks(notion.taskControls(),notion.taskNotice()),projects:workspace.projects,habits:workspace.habits,calendar:workspace.calendar,prompts:workspace.prompts,templates:workspace.templates,links:workspace.links,'quick-notes':workspace.quickNotesPage,notion:notion.page,'notion-memos':()=>notion.page('memos'),'notion-backlog':()=>notion.page('backlog'),baseball:baseball.page}[view])();const foot=document.querySelector('footer a');foot.href=view==='life-log'?'#life-log':'#share';foot.textContent=view==='life-log'?'生活ログのページ内でバックアップ':'ファイルでバックアップ・共有';hydrateIcons();
+  const navView=parentRoutes[view]||view;document.querySelectorAll('[data-nav]').forEach(el=>{el.classList.toggle('active',el.dataset.nav===navView);if(el.dataset.nav===navView)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});syncSidebarGroups(navView);$('#main').innerHTML=(!['ready','local','dirty','loading'].includes(cloud.status())?'<div class="notice storage-alert" role="alert">同期の確認が必要です。<a href="#share">バックアップ・同期設定を確認</a></div>':'')+(storageError?`<div class="notice storage-alert" role="alert">${escapeHTML(storageError)}</div>`:'')+subpageBack(view)+({dashboard,records:recordsPage,share:sharePage,journal:journalPage,diary:diary.page,'life-log':lifeLog.page,tasks:()=>workspace.tasks(notion.taskControls(),notion.taskNotice()),projects:workspace.projects,habits:workspace.habits,calendar:workspace.calendar,prompts:workspace.prompts,templates:workspace.templates,links:workspace.links,'quick-notes':workspace.quickNotesPage,notion:notion.page,'notion-memos':()=>notion.page('memos'),'notion-backlog':()=>notion.page('backlog'),baseball:baseball.page}[view])();const foot=document.querySelector('footer a');foot.href=view==='life-log'?'#life-log':'#share';foot.textContent=view==='life-log'?'生活ログのページ内でバックアップ':'ファイルでバックアップ・共有';hydrateIcons();
   if(previousView!==view)window.scrollTo(0,routePositions.get(view)||0);
 }
 function openRecord(id='',defaults={}){
@@ -4842,6 +5584,7 @@ document.addEventListener('click',event=>{const button=event.target.closest('but
     if(button.dataset.recordMinutes){$('#record-form').elements.minutes.value=button.dataset.recordMinutes;return;}
     if(button.dataset.close){if(button.dataset.close==='record-dialog')pendingTimerFinish=false;$('#'+button.dataset.close).close();return;}
     if(lifeLog.click(button))return;
+    if(diary.click(button))return;
     if(notion.click(button))return;
     if(baseball.click(button))return;
     if(workspace.click(button))return;
@@ -4872,9 +5615,9 @@ document.addEventListener('click',event=>{const button=event.target.closest('but
     if(action==='rescue'){download(localStorage.getItem(KEY)||'','ときの記録_救出.txt','text/plain');}
   }catch(error){toast(error.message);}
 });
-document.addEventListener('change',event=>{if(lifeLog.change(event.target))return;if(notion.change(event.target))return;if(baseball.change(event.target))return;if(workspace.change(event.target))return;if(['startTime','endTime'].includes(event.target.name)&&event.target.closest?.('#record-form')){const f=$('#record-form'),s=parseClockMinutes(f.elements.startTime?.value),e=parseClockMinutes(f.elements.endTime?.value);if(s!==null&&e!==null){const diff=(e-s+1440)%1440;f.elements.minutes.value=String(Math.min(1440,diff||1));}return;}if(event.target.name==='taskId'&&event.target.closest?.('#record-form'))updateRecordAiHint();if(event.target.name==='field'){const remembered=inputDefaults.projects[event.target.value];updateCandidates(workspace.get().hiddenProjects.includes(remembered)?'':remembered);}if(event.target.name==='project'){const custom=event.target.value==='__custom__';$('#custom-project-label').hidden= !custom;$('#record-form').elements.customProject.required=custom;if(custom)$('#record-form').elements.customProject.focus();updateTaskCandidates();}if(event.target.id==='anchor-date'&&validDate(event.target.value)){anchor=event.target.value;render();}if(event.target.id==='activity-filter'){activityFilter=event.target.value;page=1;$('#list-results').innerHTML=listResults();}if(event.target.id==='deleted-filter'){showDeleted=event.target.checked;page=1;$('#list-results').innerHTML=listResults();}});
-document.addEventListener('input',event=>{if(lifeLog.input(event.target))return;if(notion.input(event.target))return;if(workspace.input(event.target))return;if(baseball.input(event.target))return;if(event.target.id==='record-search'){query=event.target.value;page=1;$('#list-results').innerHTML=listResults();}});
-document.addEventListener('submit',event=>{if(notion.submit(event))return;if(baseball.submit(event))return;});
+document.addEventListener('change',event=>{if(lifeLog.change(event.target))return;if(diary.change(event.target))return;if(notion.change(event.target))return;if(baseball.change(event.target))return;if(workspace.change(event.target))return;if(['startTime','endTime'].includes(event.target.name)&&event.target.closest?.('#record-form')){const f=$('#record-form'),s=parseClockMinutes(f.elements.startTime?.value),e=parseClockMinutes(f.elements.endTime?.value);if(s!==null&&e!==null){const diff=(e-s+1440)%1440;f.elements.minutes.value=String(Math.min(1440,diff||1));}return;}if(event.target.name==='taskId'&&event.target.closest?.('#record-form'))updateRecordAiHint();if(event.target.name==='field'){const remembered=inputDefaults.projects[event.target.value];updateCandidates(workspace.get().hiddenProjects.includes(remembered)?'':remembered);}if(event.target.name==='project'){const custom=event.target.value==='__custom__';$('#custom-project-label').hidden= !custom;$('#record-form').elements.customProject.required=custom;if(custom)$('#record-form').elements.customProject.focus();updateTaskCandidates();}if(event.target.id==='anchor-date'&&validDate(event.target.value)){anchor=event.target.value;render();}if(event.target.id==='activity-filter'){activityFilter=event.target.value;page=1;$('#list-results').innerHTML=listResults();}if(event.target.id==='deleted-filter'){showDeleted=event.target.checked;page=1;$('#list-results').innerHTML=listResults();}});
+document.addEventListener('input',event=>{if(lifeLog.input(event.target))return;if(diary.input(event.target))return;if(notion.input(event.target))return;if(workspace.input(event.target))return;if(baseball.input(event.target))return;if(event.target.id==='record-search'){query=event.target.value;page=1;$('#list-results').innerHTML=listResults();}});
+document.addEventListener('submit',event=>{if(diary.submit(event))return;if(notion.submit(event))return;if(baseball.submit(event))return;});
 document.addEventListener('keydown',event=>{baseball.keydown(event);});
  $('#record-form').addEventListener('submit',event=>{
   event.preventDefault();
