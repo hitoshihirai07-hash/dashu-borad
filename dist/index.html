@@ -4273,7 +4273,7 @@ function createDiary({
   function logsPanel() {
     const logs = (workspace.get().diaryLogs || [])
       .filter(x => x.date === anchor)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
     return `<section class="panel diary-logs-panel" aria-label="気になったこと・日記ログ">
       <div class="panel-heading">
@@ -4382,7 +4382,7 @@ function createDiary({
   function timePanel() {
     const records = getTimeRecords()
       .filter(r => !r.deleted && r.date === anchor)
-      .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99') || a.createdAt.localeCompare(b.createdAt));
+      .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99') || (a.updatedAt || '').localeCompare(b.updatedAt || '') || (a.id || '').localeCompare(b.id || ''));
     const total = records.reduce((sum, r) => sum + (Number(r.minutes) || 0), 0);
 
     return `<section class="panel diary-side-panel" aria-label="この日の時間記録">
@@ -4422,7 +4422,7 @@ function createDiary({
     for (const [day, ids] of Object.entries(workspace.get().habits || {})) {
       if (ids?.length) { const row = ensure(day); if (row) row.habits = ids; }
     }
-    return [...map.values()].sort((a, b) => b.date.localeCompare(a.date));
+    return [...map.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }
 
   function matchesSearch(dayRow, q) {

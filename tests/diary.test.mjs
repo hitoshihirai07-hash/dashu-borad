@@ -200,8 +200,11 @@ test('日記UI: 手動取得でまとめと本文を表示し、生活ログ・�
     getHealth: () => [{date: '2026-12-03', steps: 8420, distanceKm: 6.1, calories: 280, speedKmh: 4.5}],
     openRecord: d => openedLifeDates.push(d)
   };
+  // 実データ同様、時間記録には createdAt がなく updatedAt のみ・同日複数件（時刻なし含む）でもエラーにならないこと
   const timeRecords = [
-    {id: 't1', date: '2026-12-03', startTime: '09:30', endTime: '10:30', project: 'ときの記録', activity: '日記設計', minutes: 60, note: '構成案作成', issues: '本文表示の確認', deleted: false, createdAt: '2026-12-03T01:00:00Z'}
+    {id: 't1', date: '2026-12-03', startTime: '09:30', endTime: '10:30', project: 'ときの記録', activity: '日記設計', minutes: 60, note: '構成案作成', issues: '本文表示の確認', deleted: false, updatedAt: '2026-12-03T01:00:00Z'},
+    {id: 't2', date: '2026-12-03', project: 'ときの記録', activity: '動作確認', minutes: 30, note: '', deleted: false, updatedAt: '2026-12-03T02:00:00Z'},
+    {id: 't3', date: '2026-12-03', project: 'SNS', activity: '投稿確認', minutes: 15, note: '', deleted: false, updatedAt: '2026-12-03T03:00:00Z'}
   ];
 
   const diary = createDiary({
