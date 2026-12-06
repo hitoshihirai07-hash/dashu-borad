@@ -5,7 +5,7 @@ import {KEY} from '../src/model.js';
 const row=(date='2024-02-29',values={})=>lifeRecord(date,{sleep:7,condition:3,fatigue:2,mood:4,water:3,walk:30,exercise:0,...values});
 const data=records=>({...lifeFresh(),records});
 test('separate schema accepts blank values and zero without accepting time-record backups',()=>{
- assert.notEqual(LIFE_KEY,KEY);assert.equal(LIFE_FIELDS.length,25);
+ assert.notEqual(LIFE_KEY,KEY);assert.equal(LIFE_FIELDS.filter(f=>!f.extension).length,25);
  const r=row();assert.equal(r.exercise,0);assert.equal(r.temperature,null);
  assert.deepEqual(lifeValidate(data([r])),data([r]));
  assert.throws(()=>lifeValidate({format:'toki-records',version:2,records:[]}));
@@ -50,4 +50,44 @@ test('external CSV literal apostrophes are preserved and app escapes are decoded
  const appCSV=lifeExportCSV(data([row('2024-02-29',{reflection:'=formula-like-text'})]));
  assert.equal(lifeParseCSV(appCSV).records[0].reflection,"'=formula-like-text");
  assert.equal(lifeParseCSV(appCSV,{decodeEscapes:true}).records[0].reflection,'=formula-like-text');
+});
+
+test('legacy 28-column CSV and v1 JSON keep missing ratings blank through repeated validation',()=>{
+ const legacyFields=LIFE_FIELDS.filter(f=>!f.extension);
+ const old=row('2027-01-04',{walk:0,bed:'23:15',sleep:null});
+ for(const f of LIFE_FIELDS.filter(f=>f.extension))delete old[f.key];
+ const json=lifeValidate({format:'toki-life-log',version:1,records:[old]});
+ const header=['タイムスタンプ','日付','曜日',...legacyFields.map(f=>f.label)];
+ const cells=[old.timestamp,old.date,old.weekday,...legacyFields.map(f=>old[f.key])];
+ const csv=lifeParseCSV(header.join(',')+'\n'+cells.join(','));
+ for(const result of [json,csv]){
+   assert.equal(result.records[0].satisfaction,'');assert.equal(result.records[0].restDay,'');
+   assert.equal(result.records[0].walk,0);assert.equal(result.records[0].sleep,null);
+   assert.equal(result.records[0].bed,'23:15:00');assert.deepEqual(lifeValidate(result),result);
+ }
+});
+
+test('weekly reviews survive JSON, CSV and conservative imports without creating daily records',()=>{
+ const week='2027-01-04',entry={observations:'架空の観察',good:"=改行,\nテスト",concern:'',next:''};
+ const local={...lifeFresh(),reviews:{[week]:entry}};
+ const daily=lifeRecord(week,{restDay:'休息日',restReason:'休養',restNote:'架空',satisfaction:'普通'});
+ for(const records of [[],[daily]]){
+   const value={...local,records};
+   const csv=lifeParseCSV(lifeExportCSV(value),{decodeEscapes:true});
+   assert.deepEqual(csv.reviews,value.reviews);assert.equal(csv.records.length,records.length);
+   if(records.length)for(const f of LIFE_FIELDS)assert.equal(csv.records[0][f.key],daily[f.key]);
+   assert.deepEqual(lifeValidate(JSON.parse(JSON.stringify(value))),value);
+ }
+ const incoming={...lifeFresh(),reviews:{[week]:{...entry,next:'休む'}}};
+ assert.deepEqual(lifeMerge(local,incoming).data.reviews,local.reviews);
+ assert.deepEqual(lifeMerge(local,incoming,'replace').data.reviews,incoming.reviews);
+ assert.deepEqual(lifeMerge(local,lifeFresh(),'replace').data.reviews,local.reviews);
+ assert.throws(()=>lifeValidate({...local,reviews:{'2027-01-05':entry}}));
+});
+
+test('rest, sleep satisfaction and fatigue use only active, answered days',()=>{
+ const records=[lifeRecord('2027-01-04',{restDay:'休息日'}),lifeRecord('2027-01-05',{rest:'はい',fatigue:5,satisfaction:'よく眠れた'}),lifeRecord('2027-01-06',{rest:'いいえ',satisfaction:'普通'}),lifeRecord('2027-01-07',{restDay:'休息日',rest:'はい',fatigue:1,deleted:true})];
+ const s=lifeSummary(records);assert.equal(s.days,3);assert.equal(s.restDays,1);
+ assert.deepEqual(s.habits.rest,{count:2,yes:1});assert.equal(s.metrics.fatigue.average,5);
+ assert.deepEqual(s.satisfaction,{'眠れなかった':0,'普通':1,'よく眠れた':1});
 });

@@ -37,7 +37,7 @@ test('health summary and weekly Markdown include imported step data without chan
   assert.equal(summary.averageSteps,9489);
   assert.equal(summary.maxSteps.steps,13308);
   const life=[lifeRecord('2026-10-16',{sleep:7,condition:4,mood:4})];
-  const md=weeklyMarkdown({range:{start:'2026-10-12',end:'2026-10-18'},lifeRecords:life,healthRecords:health});
+  const md=weeklyMarkdown({includeHealth:true,range:{start:'2026-10-12',end:'2026-10-18'},lifeRecords:life,healthRecords:health});
   assert.match(md,/life_days: 1/);
   assert.match(md,/steps_total: 18978/);
   assert.match(md,/## Samsung Health[\s\S]*平均歩数: 9,489歩/);

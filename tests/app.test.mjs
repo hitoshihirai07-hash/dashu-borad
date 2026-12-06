@@ -153,7 +153,8 @@ test('week view exports combined time and life summary as Obsidian markdown',asy
  const h=harness();await h.add({...values,date:'2026-10-12',activity:'記事作成',project:'プロ野球観戦メモ',minutes:'90'});
  await h.importLife({...lifeFresh(),records:[lifeRecord('2026-10-12',{sleep:7.5,condition:4,mood:4,exercise:30,oneLine:'更新できた'})]});
  h.nav('#life-log');h.change('life-anchor','2026-10-14');await h.click({lifeMode:'week'});assert.match(h.html(),/Obsidian用Markdown/);
- await h.click({life:'weekly-md'});const md=await h.downloads.at(-1).text();
+ await h.click({life:'weekly-md'});assert.doesNotMatch(await h.downloads.at(-1).text(),/平均睡眠|更新できた|sleep_average/);
+ h.el('#life-export-health').checked=true;await h.click({life:'weekly-md'});const md=await h.downloads.at(-1).text();
  assert.match(md,/type: toki-weekly/);assert.match(md,/記事作成/);assert.match(md,/平均睡眠: 7.5時間/);assert.match(md,/更新できた/);
 });
 
@@ -183,3 +184,23 @@ test('home life-log button opens today, then shows a completed notice without du
 });
 
 test('record group and scoped Notion routes remain accessible',()=>{const h=harness();h.nav('#journal');for(const route of ['diary','records','life-log','habits','quick-notes','notion-memos'])assert.match(h.html(),new RegExp('href="#'+route+'"'));h.nav('#diary');assert.match(h.html(),/<h1>日記<\/h1>/);h.nav('#tasks');assert.match(h.html(),/Notionと同期/);assert.match(h.html(),/href="#notion-backlog"/);h.nav('#notion-memos');assert.match(h.html(),/Notionメモ/);h.nav('#notion-backlog');assert.match(h.html(),/次回タスク候補/);h.nav('#share');assert.match(h.html(),/Notionの同期・競合管理/);});
+
+test('weekly table joins independent dates and uses only registered personal minutes',async()=>{
+ const h=harness();
+ await h.add({...values,date:'2027-01-04',minutes:'35'});
+ await h.add({...values,date:'2027-01-06',minutes:'50'});
+ const removed=h.read().records.find(r=>r.date==='2027-01-06');
+ await h.click({delete:removed.id});h.el('#delete-apply').events.click();
+ await h.importLife({...lifeFresh(),records:[lifeRecord('2027-01-05',{restDay:'休息日'})]});
+ h.nav('#life-log');h.change('life-anchor','2027-01-05');await h.click({lifeMode:'week'});
+ const html=h.html();assert.match(html,/本人の作業記録時間　35分/);
+ assert.match(html,/01-04（月）<\/th><td><details><summary>35分<\/summary>[\s\S]*?<\/details><\/td><td>—/);
+ assert.match(html,/01-05（火）<\/th><td>未記録<\/td>(?:<td>—<\/td>){4}<td>休息日/);
+ assert.match(html,/01-06（水）<\/th><td>未記録/);
+ await h.click({life:'edit-review'});h.el('#life-review-observations').value='架空の気づき';await h.click({life:'save-review'});
+ await h.click({life:'edit-review'});h.el('#life-review-observations').value='架空の再編集';await h.click({life:'save-review'});
+ assert.equal(h.readLife().reviews['2027-01-04'].observations,'架空の再編集');
+ assert.equal(h.readLife().records.length,1);
+ await h.click({life:'weekly-md'});assert.doesNotMatch(await h.downloads.at(-1).text(),/架空の再編集|生活ログ|休息日|steps_total/);
+ h.el('#life-export-health').checked=true;await h.click({life:'weekly-md'});assert.match(await h.downloads.at(-1).text(),/架空の再編集/);
+});

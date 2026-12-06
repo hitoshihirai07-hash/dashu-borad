@@ -16,7 +16,7 @@ export async function onRequest({request,env}){
     const raw=await request.text();if(new TextEncoder().encode(raw).length>1_800_000)return json({error:'同期データが1.8MBを超えています。バックアップを取り、データの整理を検討してください。'},413);
     let input;try{input=JSON.parse(raw);}catch{return json({error:'JSONが不正です。'},400);}
     if(!Number.isSafeInteger(input.baseRevision)||input.baseRevision<0)return json({error:'同期の版が不正です。'},400);
-    let payload;try{payload=validateCloudData(input.payload);}catch(e){return json({error:e.message},400);}
+    let payload;try{payload=validateCloudData(input.payload);}catch{return json({error:'同期データの形式が正しくありません。'},400);}
     if(input.baseRevision!==(row?.revision||0))return json({error:'他の端末で更新されています。上書きを停止しました。'},409);
     const packed=JSON.stringify(payload);if(new TextEncoder().encode(packed).length>1_800_000)return json({error:'データの容量が上限を超えています。'},413);
     const stamp=new Date().toISOString();

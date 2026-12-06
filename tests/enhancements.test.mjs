@@ -53,7 +53,7 @@ test('weeklyMarkdown combines time and life records into Obsidian-friendly front
     life.lifeRecord('2026-10-12',{sleep:7,condition:4,mood:4,exercise:30,walk:20,oneLine:'記事を更新'}),
     life.lifeRecord('2026-10-13',{sleep:8,condition:5,mood:3,exercise:0,walk:40,oneLine:'SNSを整理'})
   ];
-  const md=life.weeklyMarkdown({range:{start:'2026-10-12',end:'2026-10-18'},timeRecords,lifeRecords});
+  const md=life.weeklyMarkdown({includeHealth:true,range:{start:'2026-10-12',end:'2026-10-18'},timeRecords,lifeRecords});
   assert.match(md,/type: toki-weekly/);
   assert.match(md,/time_total_minutes: 120/);
   assert.match(md,/sleep_average: 7\.5/);

@@ -54,7 +54,7 @@ export function createCloudSync({storage,fetcher=globalThis.fetch,download,onApp
   async function restore(input){
     if(!['local','ready'].includes(status))throw Error('クラウドが同期済みの状態で復元してください。');
     if(!backed&&nonEmptyCloudData(localData()))throw Error('復元前に現在の全データをバックアップしてください。');
-    if(!confirm('すべての記録を復元データで置き換えます。元の記録はバックアップに残しましたか？'))return;
+    if(!confirm('生活ログ・歩数などの健康情報を含むすべての記録を復元データで置き換えます。元の記録はバックアップに残しましたか？'))return;
     const content=validateCloudData(input);
     apply(content);
     if(status==='ready'){dirty=true;storage.setItem(pendingKey,'1');announce('dirty','復元データを送信中');schedule();}
@@ -65,7 +65,7 @@ export function createCloudSync({storage,fetcher=globalThis.fetch,download,onApp
     const action=(()=>{if(status==='setup')return `<button class="button secondary" data-cloud="backup">全データをバックアップ</button><button class="button primary" data-cloud="start" ${!backed&&nonEmptyCloudData(localData())?'disabled':''}>クラウド利用開始</button>`;
       if(['choose','conflict'].includes(status))return `<button class="button secondary" data-cloud="backup">端末の全データをバックアップ</button><button class="button primary" data-cloud="remote" ${!backed?'disabled':''}>クラウドの内容を読み込む</button>`;
       if(['error','ready'].includes(status))return `<button class="button secondary" data-cloud="retry">接続・更新を確認</button>`;return '';})();
-    return `<section class="panel cloud-panel"><h2>端末間の同期</h2><p role="status"><strong>${({ready:'保存済み',dirty:'送信中',error:'未同期',conflict:'競合',local:'端末内のみ',setup:'初回準備',choose:'内容の確認',loading:'接続中'}[status])}</strong> — ${message.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p><div class="workspace-actions">${action}</div><p class="muted">${status==='local'?'クラウド同期を使用する場合はCloudflareの設定を完了してください。':'更新競合・通信エラーでは勝手に上書きせず、保存データを保護します。'}</p></section>`;
+    return `<section class="panel cloud-panel"><h2>端末間の同期</h2><small>全データのバックアップには生活ログ・歩数などの健康情報が含まれます。</small><p role="status"><strong>${({ready:'保存済み',dirty:'送信中',error:'未同期',conflict:'競合',local:'端末内のみ',setup:'初回準備',choose:'内容の確認',loading:'接続中'}[status])}</strong> — ${message.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p><div class="workspace-actions">${action}</div><p class="muted">${status==='local'?'クラウド同期を使用する場合はCloudflareの設定を完了してください。':'更新競合・通信エラーでは勝手に上書きせず、保存データを保護します。'}</p></section>`;
   };
   const act=async a=>{if(a==='backup')await backup();else if(a==='start')await start();else if(a==='remote')useRemote();else if(a==='retry')await retry();};
   return {init,act,panel,setItem,beforeWrite,restore,status:()=>status,detail:()=>detail,isRemote:()=>online&&status!=='local',backup,refresh};

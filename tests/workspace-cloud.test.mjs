@@ -103,3 +103,20 @@ test('only two settings are needed: short password works, old signature or absen
  const missing=await loginRequest({request:loginReq(env.OWNER_EMAIL,'abc123'),env:{...env,LOGIN_PASSWORD:''}});
  assert.equal(missing.status,503);assert.match((await missing.json()).error,/パスワード/);
 });
+
+test('review-only cloud backup retains its week and unauthenticated state requests cannot retrieve it',async()=>{
+ const env={...envBase,DB:fakeDb()},payload=collectCloudData(store()),key='toki-life-log-v1';
+ const life=JSON.parse(payload.sections[key]);
+ life.reviews={'2027-01-04':{good:'架空の週間記録'}};
+ payload.sections[key]=JSON.stringify(life);
+ assert.equal(nonEmptyCloudData(payload),true);
+ const login=await loginRequest({request:loginReq(env.OWNER_EMAIL,env.LOGIN_PASSWORD),env});
+ const cookie=login.headers.get('Set-Cookie').split(';')[0],body={baseRevision:0,payload};
+ assert.equal((await stateRequest({request:req('/api/state','POST',cookie,body),env})).status,200);
+ for(const method of ['GET','POST']){
+   const res=await stateRequest({request:req('/api/state',method,'',method==='POST'?body:null),env});
+   assert.equal(res.status,401);assert.doesNotMatch(await res.text(),/架空の週間記録/);
+ }
+ const saved=await stateRequest({request:req('/api/state','GET',cookie),env});
+ assert.equal((await saved.json()).payload.sections[key],payload.sections[key]);
+});
