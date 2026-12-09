@@ -227,7 +227,7 @@ function dashboard(){
   const today=localDate(),todayMinutes=activeRecords(data).filter(r=>r.date===today).reduce((sum,r)=>sum+r.minutes,0);
   const todayTime=todayMinutes?`${Math.floor(todayMinutes/60)?Math.floor(todayMinutes/60)+'時間':''}${todayMinutes%60?todayMinutes%60+'分':''}`:'0分';
   return `<div class="home-dashboard"><h1 class="visually-hidden">今日の作業と記録</h1>
-  <div class="home-stage-work">${workspace.home(true)}${workspace.linksHome(true)}</div>
+  <div class="home-stage-work">${workspace.home(true,notion.syncButton())}${workspace.linksHome(true)}</div>
   <div class="home-dashboard-grid home-stage-life">
     ${workspace.quickHome(true)}${workspace.habitHome()}${lifeLog.home()}
     <section class="panel home-card home-time" aria-label="時間の記録"><div class="panel-heading"><h2>時間の記録</h2><a class="text-button" href="#diary">日記</a><a class="text-button" href="#records">記録を確認</a></div><div class="home-time-summary"><span>今日の合計</span><strong>${todayTime}</strong></div><button type="button" class="button primary home-time-add" data-action="add">${icon('plus')}時間を記録</button></section>

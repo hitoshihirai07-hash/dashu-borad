@@ -852,5 +852,7 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 }
 .home-stage-work .home-doing-project {display:block;max-width:100%}
 @media (min-width:951px) {
-  .home-stage-work .home-doing-list {max-height:clamp(7rem,calc(100dvh - 585px),18rem)}
+  .home-stage-work .home-doing-list {max-height:clamp(5rem,calc(100dvh - 617px),18rem)}
 }
+
+.home-doing > [data-notion-action="sync"] {display:block;margin-top:4px;min-height:28px;padding:4px 10px;font-size:12px}

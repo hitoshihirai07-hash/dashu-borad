@@ -368,7 +368,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     </section>`;
   }
 
-  function home(compact=false){
+  function home(compact=false,syncButton=''){
     if(compact){
       const today=localDate();
       const todayTasks=value.tasks.filter(t=>t.due===today).sort((a,b)=>
@@ -394,7 +394,8 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><a class="text-button" href="#tasks">タスク管理</a></div>
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
-        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div></section>`;
+        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
+        ${syncButton}</section>`;
     }
     const today=localDate(),b=taskBuckets(value.tasks,today),focus=[...b.overdue,...b.today,...value.tasks.filter(t=>t.status==='doing'&&!b.overdue.includes(t)&&!b.today.includes(t)),...b.upcoming].slice(0,6);
     const personal=value.events.filter(e=>e.date===today).sort((a,b)=>(a.time||'').localeCompare(b.time||''));

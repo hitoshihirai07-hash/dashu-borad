@@ -124,6 +124,7 @@ test('dashboard shows only today total and the time records page keeps quick-rec
 
 test('dashboard shows work and life controls together without a switch',()=>{
  const h=harness(),html=h.html();
+ assert.match(html,/次回タスク候補を確認<\/a><\/div>\s*<button[^>]*data-notion-action="sync"[^>]*>Notionと同期<\/button>/);
  assert.doesNotMatch(html,/data-home-panel=/);
  assert.match(html,/class="home-stage-work"/);assert.match(html,/class="home-dashboard-grid home-stage-life">/);
  for(const name of ['よく使うリンク','今日のタスク','ひとことメモ','今日の習慣','生活ログ','時間の記録'])assert.match(html,new RegExp(name));

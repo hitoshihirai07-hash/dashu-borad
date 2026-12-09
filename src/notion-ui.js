@@ -166,7 +166,8 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   </section>`;
  }
 
- function taskControls(){return `<button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button><a class="text-button" href="#notion-backlog">次回タスク候補</a>${conflicts.length?`<a class="text-button" href="#share">要確認 ${conflicts.length}件</a>`:''}<span class="muted" role="status">${esc(message)}</span>`;}
+ function syncButton(){return `<button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button>`;}
+ function taskControls(){return `${syncButton()}<a class="text-button" href="#notion-backlog">次回タスク候補</a>${conflicts.length?`<a class="text-button" href="#share">要確認 ${conflicts.length}件</a>`:''}<span class="muted" role="status">${esc(message)}</span>`;}
  function settingsPanel(){return `<details class="panel notion-settings" ${conflicts.length?'open':''}><summary>Notionの同期・競合管理（要確認 ${conflicts.length}件）</summary><div class="workspace-actions">${taskControls()}<a href="${taskDB}" target="_blank" rel="noopener noreferrer">Notionで開く</a></div>${changes.length?`<p>反映 ${changes.length}件</p><ul>${changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${conflictPanel()}</details>`;}
  function page(section){
   if(section)tab=section;
@@ -281,5 +282,5 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  }
 
  const taskNotice=()=>conflicts.length?`<a class="text-button" href="#share">Notion同期の要確認 ${conflicts.length}件</a>`:'';
- return {page,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
+ return {page,syncButton,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
 }

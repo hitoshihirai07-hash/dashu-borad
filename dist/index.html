@@ -921,8 +921,10 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 }
 .home-stage-work .home-doing-project {display:block;max-width:100%}
 @media (min-width:951px) {
-  .home-stage-work .home-doing-list {max-height:clamp(7rem,calc(100dvh - 585px),18rem)}
+  .home-stage-work .home-doing-list {max-height:clamp(5rem,calc(100dvh - 617px),18rem)}
 }
+
+.home-doing > [data-notion-action="sync"] {display:block;margin-top:4px;min-height:28px;padding:4px 10px;font-size:12px}
 
 .notion-tabs{display:flex;gap:.5rem;margin:1rem 0}.notion-tabs .button{min-width:100px;justify-content:center}
 .notion-panel{margin:1rem 0;padding:1.2rem}.notion-panel h2{margin:0 0 .8rem}
@@ -3275,7 +3277,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     </section>`;
   }
 
-  function home(compact=false){
+  function home(compact=false,syncButton=''){
     if(compact){
       const today=localDate();
       const todayTasks=value.tasks.filter(t=>t.due===today).sort((a,b)=>
@@ -3301,7 +3303,8 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><a class="text-button" href="#tasks">タスク管理</a></div>
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
-        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div></section>`;
+        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
+        ${syncButton}</section>`;
     }
     const today=localDate(),b=taskBuckets(value.tasks,today),focus=[...b.overdue,...b.today,...value.tasks.filter(t=>t.status==='doing'&&!b.overdue.includes(t)&&!b.today.includes(t)),...b.upcoming].slice(0,6);
     const personal=value.events.filter(e=>e.date===today).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
@@ -4065,7 +4068,8 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   </section>`;
  }
 
- function taskControls(){return `<button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button><a class="text-button" href="#notion-backlog">次回タスク候補</a>${conflicts.length?`<a class="text-button" href="#share">要確認 ${conflicts.length}件</a>`:''}<span class="muted" role="status">${esc(message)}</span>`;}
+ function syncButton(){return `<button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button>`;}
+ function taskControls(){return `${syncButton()}<a class="text-button" href="#notion-backlog">次回タスク候補</a>${conflicts.length?`<a class="text-button" href="#share">要確認 ${conflicts.length}件</a>`:''}<span class="muted" role="status">${esc(message)}</span>`;}
  function settingsPanel(){return `<details class="panel notion-settings" ${conflicts.length?'open':''}><summary>Notionの同期・競合管理（要確認 ${conflicts.length}件）</summary><div class="workspace-actions">${taskControls()}<a href="${taskDB}" target="_blank" rel="noopener noreferrer">Notionで開く</a></div>${changes.length?`<p>反映 ${changes.length}件</p><ul>${changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${conflictPanel()}</details>`;}
  function page(section){
   if(section)tab=section;
@@ -4180,7 +4184,7 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  }
 
  const taskNotice=()=>conflicts.length?`<a class="text-button" href="#share">Notion同期の要確認 ${conflicts.length}件</a>`:'';
- return {page,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
+ return {page,syncButton,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
 }
 
 
@@ -5601,7 +5605,7 @@ function dashboard(){
   const today=localDate(),todayMinutes=activeRecords(data).filter(r=>r.date===today).reduce((sum,r)=>sum+r.minutes,0);
   const todayTime=todayMinutes?`${Math.floor(todayMinutes/60)?Math.floor(todayMinutes/60)+'時間':''}${todayMinutes%60?todayMinutes%60+'分':''}`:'0分';
   return `<div class="home-dashboard"><h1 class="visually-hidden">今日の作業と記録</h1>
-  <div class="home-stage-work">${workspace.home(true)}${workspace.linksHome(true)}</div>
+  <div class="home-stage-work">${workspace.home(true,notion.syncButton())}${workspace.linksHome(true)}</div>
   <div class="home-dashboard-grid home-stage-life">
     ${workspace.quickHome(true)}${workspace.habitHome()}${lifeLog.home()}
     <section class="panel home-card home-time" aria-label="時間の記録"><div class="panel-heading"><h2>時間の記録</h2><a class="text-button" href="#diary">日記</a><a class="text-button" href="#records">記録を確認</a></div><div class="home-time-summary"><span>今日の合計</span><strong>${todayTime}</strong></div><button type="button" class="button primary home-time-add" data-action="add">${icon('plus')}時間を記録</button></section>
