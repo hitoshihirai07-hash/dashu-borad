@@ -2,6 +2,8 @@
 export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  let tab='tasks',memos=[],loaded=false,busy=false,message='',conflicts=[],changes=[],editing='__closed__',search='',category='all',formDraft=null,pageBodies=new Map(),openBodies=new Set();
  let syncStatus='この画面ではまだ同期を確認していません。';
+ let fetchedAt='';
+ try{fetchedAt=globalThis.localStorage?.getItem('toki-backlog-last-fetch')||'';}catch{}
  let backlog=[],backlogLoaded=false,backlogBusy=false,backlogMessage='',backlogDates=new Map(),backlogProjects=new Map(),backlogPromoting=new Set(),backlogSynced=new Set(),backlogSyncErrors=new Map();
  const categories=['アイデア','サイト運営','野球','日常','その他'];
  const taskDB='https://app.notion.com/p/d311824e38d04162b2e92ae588bfa894';
@@ -106,7 +108,7 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   render();
  }
 
- async function loadBacklog(){
+ async function loadBacklog(refreshPrompts=true){
   if(backlogBusy)return;
   backlogBusy=true;backlogMessage='スプレッドシートから候補を取得しています。';render();
   try{
@@ -116,8 +118,9 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
    for(const item of next){
     if(item.project&&!backlogProjects.has(item.id))backlogProjects.set(item.id,item.project);
    }
-   const updated=workspace.refreshNotionCandidatePrompts?.(next)||0;
-   backlog=next;backlogLoaded=true;backlogSyncErrors.clear();
+   const updated=refreshPrompts?(workspace.refreshNotionCandidatePrompts?.(next)||0):0;
+   backlog=next;backlogLoaded=true;backlogSynced.clear();fetchedAt=new Date().toLocaleString('ja-JP');
+   try{globalThis.localStorage?.setItem('toki-backlog-last-fetch',fetchedAt);}catch{}
    backlogMessage='候補を取得しました。'+(updated?'登録済みタスクのプロンプト '+updated+'件を更新しました。':'')+'シートの登録日を実行日に流用しません。';
   }catch(e){backlog=[];backlogLoaded=false;backlogMessage=e.message;toast(e.message);}
   finally{backlogBusy=false;render();}
@@ -136,11 +139,10 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
    backlogPromoting.delete(id);render();
   }
  }
- function backlogPage(){
-  const registered=new Map(workspace.get().tasks.filter(t=>t.sourceNotionPage).map(t=>[t.sourceNotionPage,t]));
-  const projects=workspace.visibleProjects();
-  const items=backlog.map(c=>{
-   const existing=registered.get(c.id),selected=backlogProjects.get(c.id)||c.project||'',prompt=typeof c.prompt==='string'?c.prompt:'';
+ function backlogCard(c){
+   const existingTask=workspace.get().tasks.find(t=>t.sourceNotionPage===c.id);
+   const projects=workspace.visibleProjects();
+   const existing=existingTask,selected=backlogProjects.get(c.id)||c.project||'',prompt=typeof c.prompt==='string'?c.prompt:'';
    const syncing=backlogPromoting.has(c.id),syncError=backlogSyncErrors.get(c.id),synced=backlogSynced.has(c.id);
    const meta=[c.project,c.role].filter(Boolean).join(' ・ ');
    return `<article class="notion-backlog-item">
@@ -148,14 +150,23 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
      ${meta?`<p class="notion-backlog-meta">${esc(meta)}</p>`:''}
      ${c.memo?`<p class="notion-backlog-memo">${esc(c.memo)}</p>`:''}
      ${prompt?`<details class="notion-backlog-prompt"><summary>AIプロンプトを見る</summary><div class="notion-backlog-prompt-text">${esc(prompt)}</div><button type="button" class="button secondary" data-notion-backlog-copy="${esc(c.id)}">プロンプトをコピー</button></details>`:''}
-     ${existing?`<div class="notion-backlog-added"><p>登録済み（実行日：${esc(existing.due||'日付未定')}${syncing?'・シート更新中…':synced?'・シートも進行中に更新済み':''}） <button type="button" class="text-button" data-workspace-select-task="${esc(existing.id)}">タスクを開く</button></p>${syncError?`<p class="notion-backlog-error" role="alert">シート更新失敗：${esc(syncError.message)} <button type="button" class="button secondary" data-notion-sheet-retry="${esc(c.id)}" ${syncing?'disabled':''}>シート更新を再試行</button></p>`:''}</div>`:
+     ${existing?`<div class="notion-backlog-added"><p>登録済み（実行日：${esc(existing.due||'日付未定')}${syncing?'・シート更新中…':synced?'・シートも進行中に更新済み':''}） <button type="button" class="text-button" data-workspace-select-task="${esc(existing.id)}">タスクを開く</button></p>${!synced&&!syncing?`<p class="notion-backlog-error" role="alert">${syncError?'シート更新失敗：'+esc(syncError.message):'シートは対応可能です。'} <button type="button" class="button secondary" data-notion-sheet-retry="${esc(c.id)}" ${syncing?'disabled':''}>シート更新を再試行</button></p>`:''}</div>`:
        `<div class="notion-backlog-controls">
          <label>実行日（必須）<input type="date" data-notion-backlog-date="${esc(c.id)}" value="${esc(backlogDates.get(c.id)||'')}"></label>
          <label>プロジェクト<select data-notion-backlog-project="${esc(c.id)}"><option value="">未分類</option>${[...new Set([...projects,...(selected?[selected]:[])])].map(name=>`<option value="${esc(name)}" ${name===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
          <button type="button" class="button primary" data-notion-promote="${esc(c.id)}" ${syncing?'disabled':''}>${syncing?'登録中…':'この日でToDoに登録'}</button>
        </div>`}
     </article>`;
-  }).join('');
+ }
+ function morningSheet(){
+   const registered=new Set(workspace.get().tasks.map(t=>t.sourceNotionPage));
+   return {items:backlog,card:c=>`<details><summary>実行日を選んで登録</summary>${backlogCard(c)}</details>`,
+     controls:`<div><button class="button secondary" data-notion-action="load-morning-backlog" ${backlogBusy?'disabled':''}>シート候補を手動取得</button>
+     <small>最終取得 ${esc(fetchedAt||'未取得')}</small><span role="status">${esc(backlogMessage)}</span></div>
+     ${backlog.filter(c=>registered.has(c.id)&&!backlogSynced.has(c.id)).map(backlogCard).join('')}`};
+ }
+ function backlogPage(){
+  const items=backlog.map(backlogCard).join('');
   return `<section class="panel notion-panel notion-backlog-panel">
    <div class="panel-heading"><h2>次回タスクの候補</h2><a href="${esc(backlogSheet)}" target="_blank" rel="noopener noreferrer" class="text-button">スプレッドシートで確認</a></div>
    <p class="muted">スプレッドシート「Sora Office 連携タスク管理」の「対応可能」候補だけを手動で取得します。ToDoに登録すると、シート側の状態も「進行中」と指定した予定日に更新します。</p>
@@ -252,7 +263,7 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
     if(!fields.length||Object.keys(selected).length!==fields.length){toast('すべての要確認タスクで解決方法を選択してください。');return true;}
     if(!confirm('選択した内容を両方へ反映します。よろしいですか？'))return true;
     sync(selected);
-  }else if(action==='load-backlog')loadBacklog();else if(action==='load')load();else if(action==='new'){editing='';formDraft=null;render();}
+  }else if(action==='load-morning-backlog')loadBacklog(false);else if(action==='load-backlog')loadBacklog();else if(action==='load')load();else if(action==='new'){editing='';formDraft=null;render();}
   else if(action==='cancel'){editing='__closed__';formDraft=null;render();}
   return true;
  }
@@ -284,5 +295,5 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  function homeSync(){
   return `<section class="panel"><div class="panel-heading"><h2>Notionのタスク同期</h2><a class="text-button" href="#share">同期設定${conflicts.length?`（要確認 ${conflicts.length}件）`:''}</a></div><div class="workspace-actions"><button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button><span role="status">${esc(syncStatus)}</span></div></section>`;
  }
- return {page,homeSync,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
+ return {page,morningSheet,homeSync,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
 }

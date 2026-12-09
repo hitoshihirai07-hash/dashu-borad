@@ -201,8 +201,8 @@ test('作業計測の開始・中断・再開・再読込維持・継続保存�
   assert.equal(reloaded.readWorkspace().tasks.find(t=>t.id==='task-pl').status,'done');
 });
 
-test('ジャビス用プロンプト6種の生成とプロジェクト・タスク・期間の反映、UIコピー',async()=>{
-  assert.equal(JARVIS_PROMPT_TYPES.length,6);
+test('ジャビス用プロンプト7種の生成とプロジェクト・タスク・期間の反映、UIコピー',async()=>{
+  assert.equal(JARVIS_PROMPT_TYPES.length,7);
   for(const spec of JARVIS_PROMPT_TYPES){
     const text=buildJarvisPrompt({
       type:spec.id,project:'Player Lens',task:{title:'検索機能の改善',project:'Player Lens'},period:'last7',today:'2026-12-03'

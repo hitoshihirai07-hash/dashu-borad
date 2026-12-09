@@ -911,6 +911,11 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .work-jarvis-preview summary{cursor:pointer;font-size:12px;color:var(--green);font-weight:600}
 .work-jarvis-text{margin:8px 0 0;padding:10px 12px;background:#f6faf8;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:12px;line-height:1.6;color:#204538}
 
+.morning-row {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:3px 0;overflow-wrap:anywhere}
+.morning-row small {color:var(--muted)}
+.action-board-compact details > summary {cursor:pointer;padding:4px 0}
+.action-board-compact h3 {margin:8px 0 2px}
+
 .notion-tabs{display:flex;gap:.5rem;margin:1rem 0}.notion-tabs .button{min-width:100px;justify-content:center}
 .notion-panel{margin:1rem 0;padding:1.2rem}.notion-panel h2{margin:0 0 .8rem}
 .notion-form{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid #dce7de;border-radius:12px;background:#f7fbf8}
@@ -2623,11 +2628,32 @@ function workspaceToggleFocus(current,day,taskId){
   current=workspaceValidate(current);
   if(!validDay(day))throw Error('日付が不正です。');
   const task=current.tasks.find(t=>t.id===taskId);
-  if(!task||['done','waiting','someday'].includes(task.status))throw Error('着手できるタスクを選んでください。');
-  const ids=(current.focusDays[day]||[]).filter(id=>current.tasks.some(t=>t.id===id&&!['done','waiting','someday'].includes(t.status))),index=ids.indexOf(taskId);
-  if(index>=0)ids.splice(index,1);else{if(ids.length>=3)throw Error('今日やるタスクは最大3件です。');ids.push(taskId);}
+  const ids=[...(current.focusDays[day]||[])],index=ids.indexOf(taskId);
+  if(index>=0)ids.splice(index,1);
+  else{
+    if(!task||['done','waiting','someday'].includes(task.status))throw Error('着手できるタスクを選んでください。');
+    if(ids.length>=3)throw Error('今日やるタスクは最大3件です。');
+    ids.push(taskId);
+  }
   const focusDays={...current.focusDays};if(ids.length)focusDays[day]=ids;else delete focusDays[day];
   return workspaceValidate({...current,focusDays});
+}
+function morningCandidates(tasks,external,day,selected){
+  const reasons=['本日予定・優先度高','期限超過または進行中','本日予定','観戦メモの次回候補','着手可能'];
+  const priorities={high:0,'高':0,normal:1,'中':1,low:2,'低':2};
+  const registered=new Set(tasks.map(t=>t.sourceNotionPage));
+  const rank=(t,sheet)=>!sheet&&t.due===day&&t.priority==='high'?0:
+    !sheet&&((t.due&&t.due<day)||t.status==='doing')?1:!sheet&&t.due===day?2:
+    t.project==='プロ野球観戦メモ'&&(sheet||t.sourceNotionPage)?3:4;
+  const rows=(items,sheet)=>items.map(task=>{
+    const group=rank(task,sheet);
+    return {task,sheet,group,reason:reasons[group]};
+  });
+  return [...rows(tasks.filter(t=>!selected.includes(t.id)&&['todo','doing'].includes(t.status)),false),
+    ...rows(external.filter(t=>t.status==='対応可能'&&!registered.has(t.id)),true)]
+    .sort((a,b)=>a.group-b.group||(priorities[a.task.priority]??1)-(priorities[b.task.priority]??1)||
+      ((a.sheet?'':a.task.due)||'9999').localeCompare((b.sheet?'':b.task.due)||'9999')||
+      (a.task.estimateMinutes??Infinity)-(b.task.estimateMinutes??Infinity)||a.task.title.localeCompare(b.task.title,'ja'));
 }
 function calendarPeriod(view,day){
   if(!validDay(day))throw Error('カレンダーの日付が不正です。');
@@ -2754,11 +2780,12 @@ function taskWorkSummary(taskId,records=[],reviews=[]){
 // ジャビス（ChatGPT Dots）向け定型プロンプト定義
 const JARVIS_PROMPT_TYPES = Object.freeze([
   {id:'next_action', label:'次回作業の提案'},
+  {id:'today_consult', label:'今日のタスク相談'},
   {id:'project_progress', label:'プロジェクトの進捗確認'},
   {id:'unfinished_check', label:'未完了タスク・作業漏れの確認'},
   {id:'improvement_plan', label:'プロジェクトの改善案作成'},
   {id:'note_support', label:'note制作支援'},
-  {id:'implementation_prompt', label:'Antigravity・Codex向け実装プロンプトの作成'}
+  {id:'implementation_prompt', label:'Codex向け実装プロンプトの作成'}
 ]);
 
 // 対象期間キーを表示文字列へ変換する
@@ -2781,12 +2808,13 @@ function buildJarvisPrompt({type='next_action',project='',task=null,period='',to
   const targetTask=task&&typeof task==='object'?String(task.title||'').trim():String(task||'').trim();
   const periodText=jarvisPeriodLabel(period,today);
   const extras={
+    today_consult:'2027年のテーマは「定着」。プロ野球観戦メモを最優先に、今日の集中候補を最大3件、理由とともに挙げ、本人の選択を待ってください。',
     next_action:'特に、直近の作業記録と「次回やること」を踏まえて、次に着手すべき具体的な作業を優先度順に提案してください。',
     project_progress:'完了済みタスク・進行中タスク・未着手タスク・累計作業時間と最新の作業記録を整理し、現在の到達点と滞留している作業を明確にしてください。',
     unfinished_check:'未完了タスク、期限超過・日付未定のタスク、途中のまま継続になっている作業記録や引き継ぎ漏れがないか洗い出し、確認すべき項目を優先度順に整理してください。',
     improvement_plan:'過去の作業記録に残された「気づき・課題」と完了済み作業を踏まえ、既存作業と重複しない改善案を作成してください。',
     note_support:'これまでの作業記録・気づき・課題・完了済みタスクの中から、note記事のテーマ候補、構成案、実体験として書けるポイントを整理してください。',
-    implementation_prompt:'対象プロジェクトや対象タスクの経緯・気づき・課題・次回やることを踏まえ、AntigravityまたはCodexにそのまま渡せる実装依頼プロンプト案（目的・調査ポイント・要件・検証項目）を作成してください。'
+    implementation_prompt:'対象プロジェクトや対象タスクの経緯・気づき・課題・次回やることを踏まえ、Codexにそのまま渡せる実装依頼プロンプト案（目的・調査ポイント・要件・検証項目）を作成してください。'
   };
   const header=[`【依頼内容】${spec.label}`];
   if(targetProject)header.push(`【対象プロジェクト】${targetProject}`);
@@ -2795,7 +2823,10 @@ function buildJarvisPrompt({type='next_action',project='',task=null,period='',to
   return [
     header.join('\n'),
     '',
-    'Notionの「ときの記録 連携タスクDB」を優先的に確認し、対象プロジェクトの完了済みタスク、未完了タスク、作業記録、次回やることを整理してください。必要に応じてGitHubや関連する既存のNotionデータベースも確認してください。',
+    'ChatGPTは相談、Workは調査・分析・資料作成、Codexは実装、ジャビス（ChatGPT Dots）は進捗確認・提案を担当します。',
+    '次回候補はスプレッドシート「連携タスク管理」の「次回候補タスク」で確認し、既存タスク・候補との重複を避けてください。健康情報は本人が明示選択した場合だけ参照してください。',
+    'プロ野球観戦メモは新規記事・記事間連携・再訪導線を優先し、誤りのない既存記事のリライトは提案しないでください。',
+    '運営記録とNotionの「ときの記録 連携タスクDB」を優先的に確認し、対象プロジェクトの完了済みタスク、未完了タスク、作業記録、次回やることを整理してください。必要に応じてGitHubや関連する既存のNotionデータベースも確認してください。',
     '',
     '過去に完了した作業と重複しないように、現在の進捗、残っている課題、次に実施すべき作業を提案してください。',
     extras[spec.id]||'',
@@ -2832,24 +2863,23 @@ function nonEmptyCloudData(data){const s=data.sections;return [JSON.parse(s[KEY]
 function createCloudSync({storage,fetcher=globalThis.fetch,download,onApply,onStatus,onUnauthorized,backupDecorator,api='/api/state',loc=location}){
   const revisionKey='toki-sync-ack-revision-v1',pendingKey='toki-sync-pending-v1';
   const online=['https:','http:'].includes(loc.protocol);
-  let status=online?'loading':'local',detail='',revision=0,remote=null,acked='',backed=false,dirty=false,posting=false,scheduled=null,refreshing=false;
+  let status=online?'unchecked':'local',detail='',revision=0,remote=null,acked='',backed=false,dirty=false,posting=false,refreshing=false;
   const snapshot=()=>JSON.stringify(collectCloudData(storage));
   const announce=(next,message='')=>{status=next;detail=message;onStatus?.(status,detail);};
   const localData=()=>collectCloudData(storage);
-  const canWrite=()=>!online||['local','setup','ready','dirty'].includes(status);
+  const canWrite=()=>!online||['unchecked','local','setup','ready','dirty'].includes(status);
   const beforeWrite=key=>{if(CLOUD_KEYS.includes(key)&&!canWrite())throw Error('クラウド同期を確認できません。上部の同期状態を確認してから操作してください。');};
-  function afterWrite(key){if(!CLOUD_KEYS.includes(key)||status==='local'||!online)return;if(status==='setup'){backed=false;onStatus?.(status,detail);return;}dirty=true;storage.setItem(pendingKey,'1');announce('dirty','この端末に保存済み・クラウドへ送信中');schedule();}
+  function afterWrite(key){if(!CLOUD_KEYS.includes(key)||status==='local'||!online)return;if(status==='setup'){backed=false;onStatus?.(status,detail);return;}dirty=true;storage.setItem(pendingKey,'1');if(status!=='unchecked')announce('dirty','端末保存済み・手動送信待ち');}
   const setItem=(key,value)=>{beforeWrite(key);storage.setItem(key,value);afterWrite(key);};
   function apply(data){validateCloudData(data);for(const key of CLOUD_KEYS)storage.setItem(key,data.sections[key]);onApply?.();}
   async function request(method='GET',body){const res=await fetcher(api,{method,credentials:'same-origin',cache:'no-store',headers:method==='POST'?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});if(res.status===404)return {unavailable:true};if(res.status===401){onUnauthorized?.();return {ok:false,statusCode:401,error:'ログインが必要です。'};}const result=await res.json().catch(()=>({error:`通信エラー (${res.status})`}));return {...result,ok:res.ok,statusCode:res.status};}
   function saveAck(){acked=snapshot();dirty=false;storage.removeItem(pendingKey);storage.setItem(revisionKey,String(revision));announce('ready','クラウドに保存済み');}
-  function schedule(){if(scheduled)clearTimeout(scheduled);scheduled=setTimeout(()=>{scheduled=null;flush();},250);}
   async function flush(){if(posting||!dirty||!['ready','dirty'].includes(status))return;posting=true;const sent=snapshot();try{
       const payload=JSON.parse(sent);const answer=await request('POST',{baseRevision:revision,payload});
       if(answer.statusCode===409){announce('conflict','他端末の変更と競合しました。端末内の内容は保持しています。');return;}
       if(!answer.ok)throw Error(answer.error||'送信に失敗しました。');
       revision=answer.revision;storage.setItem(revisionKey,String(revision));acked=sent;
-      if(snapshot()===sent){saveAck();}else{dirty=true;announce('dirty','追加の変更を同期しています');schedule();}
+      if(snapshot()===sent){saveAck();}else{dirty=true;announce('dirty','追加の変更は手動送信待ちです');}
     }catch(e){announce('error','クラウド未同期です。端末内の変更は残っています。'+e.message);}finally{posting=false;}}
   async function init(){if(!online){announce('local','端末内のみで動作します。');return;}
     announce('loading','クラウドの保存状態を確認中');
@@ -2858,8 +2888,8 @@ function createCloudSync({storage,fetcher=globalThis.fetch,download,onApply,onSt
       if(!Number.isSafeInteger(answer.revision)||answer.revision<0||!(answer.payload===null||typeof answer.payload==='object'))throw Error('クラウドAPIの応答形式が正しくありません。');
       revision=answer.revision;remote=answer.payload;
       const here=localData(),raw=JSON.stringify(here),oldRev=Number(storage.getItem(revisionKey)||0),wasPending=storage.getItem(pendingKey)==='1';
-      if(wasPending){if(oldRev===revision){acked='';dirty=true;announce('dirty','前回未送信の内容を再送します');schedule();}else announce('conflict','別の端末にも変更があります。まず端末のバックアップを保存してください。');return;}
       if(!remote){announce('setup','クラウドは空です。最初のデータを登録してください。');return;}
+      if(wasPending){if(oldRev===revision){acked='';dirty=true;announce('dirty','端末の変更は手動送信待ちです');}else announce('conflict','別の端末にも変更があります。まず端末のバックアップを保存してください。');return;}
       if(raw===JSON.stringify(validateCloudData(remote))){saveAck();return;}
       if(nonEmptyCloudData(here)){announce('choose','この端末とクラウドの内容が異なります。端末のバックアップを保存してからクラウドを読み込んでください。');return;}
       apply(remote);saveAck();
@@ -2872,9 +2902,9 @@ function createCloudSync({storage,fetcher=globalThis.fetch,download,onApply,onSt
   }
   async function start(){if(status!=='setup')throw Error('初回設定の状態ではありません。');const data=localData();if(nonEmptyCloudData(data)&&!backed)throw Error('先に全データのバックアップを書き出してください。');announce('loading','クラウドに初期データを送信中');try{const answer=await request('POST',{baseRevision:0,payload:data});if(!answer.ok){if(answer.statusCode===409){announce('conflict','別の端末で初期登録されています。');return;}throw Error(answer.error||'初回登録が失敗しました。');}revision=answer.revision;remote=data;saveAck();}catch(e){announce('error',e.message);}}
   function useRemote(){if(!['choose','conflict'].includes(status))throw Error('読込操作が必要な状態ではありません。');if(!backed)throw Error('先に端末の全データバックアップを書き出してください。');if(!remote){init();return;}apply(remote);saveAck();}
-  async function retry(){if(status==='error'){if(storage.getItem(pendingKey)==='1'){
+  async function retry(){if(status==='unchecked'){await init();return;}if(status==='error'){if(storage.getItem(pendingKey)==='1'){
         // After a network failure, re-fetch to verify CAS before retrying.
-        try{const r=await request();if(!r.ok)throw Error(r.error||'再接続できません。');if(r.revision!==revision){remote=r.payload;announce('conflict','別端末の更新を検出しました。');return;}revision=r.revision;announce('dirty','未同期の内容を送信中');dirty=true;await flush();}catch(e){announce('error',e.message);}return;
+        try{const r=await request();if(!r.ok)throw Error(r.error||'再接続できません。');if(r.revision!==revision){remote=r.payload;announce('conflict','別端末の更新を検出しました。');return;}revision=r.revision;announce('dirty','未同期の内容を送信中');dirty=true;}catch(e){announce('error',e.message);}return;
       }await init();return;}
     if(status==='conflict'){await init();return;}
     if(status==='ready'){await refresh();return;}
@@ -2886,17 +2916,18 @@ function createCloudSync({storage,fetcher=globalThis.fetch,download,onApply,onSt
     if(!confirm('生活ログ・歩数などの健康情報を含むすべての記録を復元データで置き換えます。元の記録はバックアップに残しましたか？'))return;
     const content=validateCloudData(input);
     apply(content);
-    if(status==='ready'){dirty=true;storage.setItem(pendingKey,'1');announce('dirty','復元データを送信中');schedule();}
+    if(status==='ready'){dirty=true;storage.setItem(pendingKey,'1');announce('dirty','復元データは端末に保存済み・手動送信待ち');}
     else announce('local','端末内へバックアップを復元しました。');
   }
   const panel=()=>{
     const message=detail||({ready:'同期済み',dirty:'同期中',loading:'接続中',local:'端末保存のみ',setup:'初回登録待ち',choose:'クラウド読込待ち',conflict:'同期競合',error:'通信エラー'}[status]);
-    const action=(()=>{if(status==='setup')return `<button class="button secondary" data-cloud="backup">全データをバックアップ</button><button class="button primary" data-cloud="start" ${!backed&&nonEmptyCloudData(localData())?'disabled':''}>クラウド利用開始</button>`;
+    const action=(()=>{if(status==='setup')return `<button class="button secondary" data-cloud="backup">全データをバックアップ</button><button class="button primary" data-cloud="start" ${!backed&&nonEmptyCloudData(localData())?'disabled':''}>生活ログを含む全データでクラウド利用開始</button>`;
       if(['choose','conflict'].includes(status))return `<button class="button secondary" data-cloud="backup">端末の全データをバックアップ</button><button class="button primary" data-cloud="remote" ${!backed?'disabled':''}>クラウドの内容を読み込む</button>`;
-      if(['error','ready'].includes(status))return `<button class="button secondary" data-cloud="retry">接続・更新を確認</button>`;return '';})();
-    return `<section class="panel cloud-panel"><h2>端末間の同期</h2><small>全データのバックアップには生活ログ・歩数などの健康情報が含まれます。</small><p role="status"><strong>${({ready:'保存済み',dirty:'送信中',error:'未同期',conflict:'競合',local:'端末内のみ',setup:'初回準備',choose:'内容の確認',loading:'接続中'}[status])}</strong> — ${message.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p><div class="workspace-actions">${action}</div><p class="muted">${status==='local'?'クラウド同期を使用する場合はCloudflareの設定を完了してください。':'更新競合・通信エラーでは勝手に上書きせず、保存データを保護します。'}</p></section>`;
+      if(status==='dirty')return '<button class="button primary" data-cloud="send">生活ログを含む全データをクラウドへ送信</button>';
+      if(['unchecked','error','ready'].includes(status))return `<button class="button secondary" data-cloud="retry">接続・更新を確認</button>`;return '';})();
+    return `<section class="panel cloud-panel"><h2>端末間の同期</h2><small>全データのバックアップには生活ログ・歩数などの健康情報が含まれます。</small><p role="status"><strong>${({ready:'保存済み',unchecked:'手動確認待ち',dirty:'手動送信待ち',error:'未同期',conflict:'競合',local:'端末内のみ',setup:'初回準備',choose:'内容の確認',loading:'接続中'}[status])}</strong> — ${message.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</p><div class="workspace-actions">${action}</div><p class="muted">${status==='local'?'クラウド同期を使用する場合はCloudflareの設定を完了してください。':'更新競合・通信エラーでは勝手に上書きせず、保存データを保護します。'}</p></section>`;
   };
-  const act=async a=>{if(a==='backup')await backup();else if(a==='start')await start();else if(a==='remote')useRemote();else if(a==='retry')await retry();};
+  const act=async a=>{if(a==='backup')await backup();else if(a==='send')await flush();else if(a==='start')await start();else if(a==='remote')useRemote();else if(a==='retry')await retry();};
   return {init,act,panel,setItem,beforeWrite,restore,status:()=>status,detail:()=>detail,isRemote:()=>online&&status!=='local',backup,refresh};
 }
 
@@ -3221,7 +3252,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
   }
 
   // One daily task board, driven by the existing task store. No automatic rescheduling.
-  function actionBoard(compact=false){
+  function actionBoard(compact=false,sheet=null){
     const today=localDate(),tomorrow=makeDay(today,1);
     const weekEnd=makeDay(today,6-(new Date(today+'T12:00:00').getDay()+6)%7);
     const eligible=t=>!['waiting','someday'].includes(t.status);
@@ -3259,27 +3290,34 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         ?group('日付未定（着手可能）',undated)
         :group(displayDay(activeDay),rowsOn(activeDay));
     if(compact){
-      const rows=actionView==='week'?daySequence(today,weekEnd).flatMap(d=>rowsOn(d).filter(t=>t.status!=='done')):
-        actionView==='undated'?undated:rowsOn(activeDay).filter(t=>t.status!=='done');
-      const sorted=rows.sort((a,b)=>actionView==='week'?a.due.localeCompare(b.due)||taskOrder(a,b):taskOrder(a,b));
-      const limit=3;
-      const shown=sorted.slice(0,limit),remaining=Math.max(0,sorted.length-shown.length);
-      const late=taskBuckets(value.tasks,today).overdue.length;
-      return `<section class="panel action-board action-board-compact" aria-label="日別ToDo">
-        <div class="panel-heading"><h2>これからやること</h2><a href="#tasks" class="text-button">タスク一覧へ</a></div>
-        <div class="action-board-tabs" role="group" aria-label="タスクの表示期間">${tabs.map(([key,name,n])=>`<button type="button" class="${actionView===key?'active':''}" data-workspace-action-view="${key}" aria-pressed="${actionView===key}">${name}<small>${n}件</small></button>`).join('')}</div>
-        <div class="action-board-date"><details class="home-date-extra"><summary>日付を指定</summary><input id="workspace-action-date" aria-label="日付を指定" type="date" value="${esc(activeDay)}"></details><a href="#tasks" class="action-overdue-count">${late?'期限切れ '+late+'件':'期限切れなし'}</a></div>
-        <div class="action-board-content action-board-preview">
-          ${shown.length?shown.map(t=>`<div class="action-preview-row">
-            <div class="action-preview-main"><button type="button" data-workspace-select-task="${esc(t.id)}" class="action-preview-title">${esc(t.title)}</button>
-            <div class="action-preview-meta">${esc(t.workTools||t.project||'未分類')}${t.firstStep?' ・ 最初：'+esc(t.firstStep.replace(/\s+/g,' ').slice(0,55)):''}</div></div>
-            ${t.workUrl?`<a href="${esc(t.workUrl)}" target="_blank" rel="noopener noreferrer" class="action-preview-open" aria-label="${esc(t.title)}の作業リンクを開く">開く</a>`:''}
-            <select class="action-preview-status" data-workspace-status="${esc(t.id)}" aria-label="${esc(t.title)}の状態">${[['todo','未着手'],['doing','進行中'],['done','完了']].map(([k,label])=>`<option value="${k}" ${t.status===k?'selected':''}>${label}</option>`).join('')}</select>
-          </div>`).join(''):'<p class="action-board-empty">ほかに未完了タスクはありません。</p>'}
-        </div>
-        <div class="action-preview-footer">${remaining?`<a href="#tasks">ほか${remaining}件はタスク一覧へ</a>`:'<span>タスク名を押すと詳細を開けます。</span>'}
-          <button type="button" class="text-button" data-workspace-new-dated-task="${esc(activeDay)}">＋ タスク追加</button></div>
-      </section>`;
+      const ids=value.focusDays[activeDay]||[];
+      const tasks=new Map(value.tasks.map(t=>[t.id,t]));
+      const detail=t=>`<button class="text-button" data-workspace-select-task="${esc(t.id)}">${esc(t.title)}</button>`;
+      const control=(id,label,move='')=>`<button class="button secondary" data-workspace-focus-id="${esc(id)}" data-day="${activeDay}" data-move="${move}">${label}</button>`;
+      const selected=ids.map((id,index)=>{
+        const t=tasks.get(id);if(!t)return control(id,'不明なタスクを解除');
+        return `<div class="morning-row">${detail(t)} ${esc(completedLabel(t))}
+          ${t.workUrl?`<a href="${esc(t.workUrl)}" target="_blank" rel="noopener noreferrer">作業リンク</a>`:''}
+          ${t.status!=='done'?`<label><input type="checkbox" data-workspace-complete="${esc(id)}">完了</label>`:''}
+          ${index?control(id,'↑','-1'):''}${index+1<ids.length?control(id,'↓','1'):''}${control(id,'解除')}</div>`;
+      }).join('');
+      const candidates=morningCandidates(value.tasks,sheet?.items||[],activeDay,ids);
+      const row=({task:t,sheet:external,reason})=>{
+        const role=external?t.role:(t.sourceNotionPage&&t.workTools)||(t.assignee==='ai'?t.aiService||'AI':'本人');
+        const priority=({high:'高',normal:'中',low:'低'})[t.priority]||t.priority||'未設定';
+        return `<div class="morning-row">${external?esc(t.title):detail(t)}
+          <small>${external?'シート候補':'既存タスク'} ・ ${esc(t.project||'未分類')} ・ ${esc(role||'担当未登録')} ・ 優先度${esc(priority)} ・ ${t.estimateMinutes?esc(t.estimateMinutes)+'分':'見積未登録'} ・ ${reason}</small>
+          ${external?sheet.card(t):control(t.id,'集中枠に追加')}</div>`;
+      };
+      const review=taskBuckets(value.tasks,activeDay).review;
+      return `<section class="panel action-board action-board-compact" aria-label="これからやること">
+        <div class="panel-heading"><h2>${activeDay===today?'今日やること':'この日にやること'} <small>${ids.length}/3</small></h2><input id="workspace-action-date" aria-label="集中枠の日付" type="date" value="${activeDay}"></div>
+        ${selected||'<p>今日取り組むタスクを選んでください。</p>'}
+        <details><summary>全タスクから選ぶ</summary>${value.tasks.map(t=>`<div class="morning-row">${detail(t)} ${esc(completedLabel(t))} ${['todo','doing'].includes(t.status)&&!ids.includes(t.id)?control(t.id,'追加'):''}</div>`).join('')}<a href="#tasks">タスク一覧へ</a></details>
+        <h3>おすすめ候補</h3><button class="text-button" data-workspace-morning-consult>今日のタスク相談をコピー</button>${candidates.slice(0,2).map(row).join('')||'候補はありません。'}
+        ${candidates.length>2?`<details><summary>ほかの候補 ${candidates.length-2}件</summary>${candidates.slice(2).map(row).join('')}</details>`:''}
+        ${sheet?.controls||''}${review.length?`<details><summary>確認期限が来た待機タスク ${review.length}件</summary>${review.map(detail).join('')}</details>`:''}
+        </section>`;
     }
     const overdue=taskBuckets(value.tasks,today).overdue;
     return `<section class="panel action-board" aria-label="日別ToDo">
@@ -3534,7 +3572,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     if(updated)save({...value,tasks});
     return updated;
   }
-  function promoteNotionCandidate({id,title,url,status,day,project='',prompt='',priority='normal',memo=''}) {
+  function promoteNotionCandidate({id,title,url,status,day,project='',prompt='',priority='normal',memo='',role=''}) {
     if(error)throw Error(error);
     if(status!=='対応可能')throw Error('対応可能な候補だけを登録できます。');
     if(typeof id!=='string'||!/^[0-9a-zA-Z_-]{1,64}$/.test(id))throw Error('候補IDが不正です。');
@@ -3548,7 +3586,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     const mappedPriority=({high:'high',normal:'normal',low:'low','高':'high','中':'normal','通常':'normal','低':'low'})[priority]||'normal';
     const next=workspaceChange(value,'tasks',{
       title:title.trim(),project,due:day,status:'todo',priority:mappedPriority,detail:memo.trim(),
-      sourceNotionPage:id,sourceNotionUrl:url,aiRequest:prompt
+      workTools:role,assignee:/AI|ChatGPT|Work|Codex|ジャビス/i.test(role)?'ai':'self',sourceNotionPage:id,sourceNotionUrl:url,aiRequest:prompt
     },'',uid);
     save(next);
     return next.tasks.find(t=>t.sourceNotionPage===id)?.id||'';
@@ -3622,6 +3660,21 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
       if(button.dataset.workspaceNewReview!==undefined){openReview(button.dataset.workspaceNewReview,button.dataset.taskId||'');return true;}
       if(button.dataset.workspaceEventStatus){save(workspaceSetEventStatus(value,button.dataset.workspaceEventStatus,button.dataset.status,uid));toast(button.dataset.status==='done'?'予定を完了にしました。':'予定に戻しました。');return true;}
       if(button.dataset.workspaceNewEvent){calendarDate=button.dataset.workspaceNewEvent;open('events','',{date:calendarDate});return true;}
+      if(button.dataset.workspaceMorningConsult!==undefined){
+        copyText(buildJarvisPrompt({type:'today_consult',today:localDate(),period:'today'}));return true;
+      }
+      if(button.dataset.workspaceFocusId){
+        const {workspaceFocusId:id,day,move}=button.dataset;
+        if(!move)save(workspaceToggleFocus(value,day,id));
+        else{
+          const ids=[...(value.focusDays[day]||[])],index=ids.indexOf(id),to=index+Number(move);
+          if(index>=0&&to>=0&&to<ids.length){
+            [ids[index],ids[to]]=[ids[to],ids[index]];
+            save(workspaceValidate({...value,focusDays:{...value.focusDays,[day]:ids}}));
+          }
+        }
+        return true;
+      }
       if(button.dataset.workspaceNewDatedTask){open('tasks','',{due:button.dataset.workspaceNewDatedTask});return true;}
       if(button.dataset.workspaceNewAiTask){open('tasks','',{due:button.dataset.workspaceNewAiTask,assignee:'ai',aiState:'not_requested'});return true;}
       if(button.dataset.workspaceOpenPlanner){calendarDate=button.dataset.workspaceOpenPlanner;calendarView='day';location.hash='#calendar';render();return true;}
@@ -3901,6 +3954,8 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
 function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  let tab='tasks',memos=[],loaded=false,busy=false,message='',conflicts=[],changes=[],editing='__closed__',search='',category='all',formDraft=null,pageBodies=new Map(),openBodies=new Set();
  let syncStatus='この画面ではまだ同期を確認していません。';
+ let fetchedAt='';
+ try{fetchedAt=globalThis.localStorage?.getItem('toki-backlog-last-fetch')||'';}catch{}
  let backlog=[],backlogLoaded=false,backlogBusy=false,backlogMessage='',backlogDates=new Map(),backlogProjects=new Map(),backlogPromoting=new Set(),backlogSynced=new Set(),backlogSyncErrors=new Map();
  const categories=['アイデア','サイト運営','野球','日常','その他'];
  const taskDB='https://app.notion.com/p/d311824e38d04162b2e92ae588bfa894';
@@ -4005,7 +4060,7 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   render();
  }
 
- async function loadBacklog(){
+ async function loadBacklog(refreshPrompts=true){
   if(backlogBusy)return;
   backlogBusy=true;backlogMessage='スプレッドシートから候補を取得しています。';render();
   try{
@@ -4015,8 +4070,9 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
    for(const item of next){
     if(item.project&&!backlogProjects.has(item.id))backlogProjects.set(item.id,item.project);
    }
-   const updated=workspace.refreshNotionCandidatePrompts?.(next)||0;
-   backlog=next;backlogLoaded=true;backlogSyncErrors.clear();
+   const updated=refreshPrompts?(workspace.refreshNotionCandidatePrompts?.(next)||0):0;
+   backlog=next;backlogLoaded=true;backlogSynced.clear();fetchedAt=new Date().toLocaleString('ja-JP');
+   try{globalThis.localStorage?.setItem('toki-backlog-last-fetch',fetchedAt);}catch{}
    backlogMessage='候補を取得しました。'+(updated?'登録済みタスクのプロンプト '+updated+'件を更新しました。':'')+'シートの登録日を実行日に流用しません。';
   }catch(e){backlog=[];backlogLoaded=false;backlogMessage=e.message;toast(e.message);}
   finally{backlogBusy=false;render();}
@@ -4035,11 +4091,10 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
    backlogPromoting.delete(id);render();
   }
  }
- function backlogPage(){
-  const registered=new Map(workspace.get().tasks.filter(t=>t.sourceNotionPage).map(t=>[t.sourceNotionPage,t]));
-  const projects=workspace.visibleProjects();
-  const items=backlog.map(c=>{
-   const existing=registered.get(c.id),selected=backlogProjects.get(c.id)||c.project||'',prompt=typeof c.prompt==='string'?c.prompt:'';
+ function backlogCard(c){
+   const existingTask=workspace.get().tasks.find(t=>t.sourceNotionPage===c.id);
+   const projects=workspace.visibleProjects();
+   const existing=existingTask,selected=backlogProjects.get(c.id)||c.project||'',prompt=typeof c.prompt==='string'?c.prompt:'';
    const syncing=backlogPromoting.has(c.id),syncError=backlogSyncErrors.get(c.id),synced=backlogSynced.has(c.id);
    const meta=[c.project,c.role].filter(Boolean).join(' ・ ');
    return `<article class="notion-backlog-item">
@@ -4047,14 +4102,23 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
      ${meta?`<p class="notion-backlog-meta">${esc(meta)}</p>`:''}
      ${c.memo?`<p class="notion-backlog-memo">${esc(c.memo)}</p>`:''}
      ${prompt?`<details class="notion-backlog-prompt"><summary>AIプロンプトを見る</summary><div class="notion-backlog-prompt-text">${esc(prompt)}</div><button type="button" class="button secondary" data-notion-backlog-copy="${esc(c.id)}">プロンプトをコピー</button></details>`:''}
-     ${existing?`<div class="notion-backlog-added"><p>登録済み（実行日：${esc(existing.due||'日付未定')}${syncing?'・シート更新中…':synced?'・シートも進行中に更新済み':''}） <button type="button" class="text-button" data-workspace-select-task="${esc(existing.id)}">タスクを開く</button></p>${syncError?`<p class="notion-backlog-error" role="alert">シート更新失敗：${esc(syncError.message)} <button type="button" class="button secondary" data-notion-sheet-retry="${esc(c.id)}" ${syncing?'disabled':''}>シート更新を再試行</button></p>`:''}</div>`:
+     ${existing?`<div class="notion-backlog-added"><p>登録済み（実行日：${esc(existing.due||'日付未定')}${syncing?'・シート更新中…':synced?'・シートも進行中に更新済み':''}） <button type="button" class="text-button" data-workspace-select-task="${esc(existing.id)}">タスクを開く</button></p>${!synced&&!syncing?`<p class="notion-backlog-error" role="alert">${syncError?'シート更新失敗：'+esc(syncError.message):'シートは対応可能です。'} <button type="button" class="button secondary" data-notion-sheet-retry="${esc(c.id)}" ${syncing?'disabled':''}>シート更新を再試行</button></p>`:''}</div>`:
        `<div class="notion-backlog-controls">
          <label>実行日（必須）<input type="date" data-notion-backlog-date="${esc(c.id)}" value="${esc(backlogDates.get(c.id)||'')}"></label>
          <label>プロジェクト<select data-notion-backlog-project="${esc(c.id)}"><option value="">未分類</option>${[...new Set([...projects,...(selected?[selected]:[])])].map(name=>`<option value="${esc(name)}" ${name===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
          <button type="button" class="button primary" data-notion-promote="${esc(c.id)}" ${syncing?'disabled':''}>${syncing?'登録中…':'この日でToDoに登録'}</button>
        </div>`}
     </article>`;
-  }).join('');
+ }
+ function morningSheet(){
+   const registered=new Set(workspace.get().tasks.map(t=>t.sourceNotionPage));
+   return {items:backlog,card:c=>`<details><summary>実行日を選んで登録</summary>${backlogCard(c)}</details>`,
+     controls:`<div><button class="button secondary" data-notion-action="load-morning-backlog" ${backlogBusy?'disabled':''}>シート候補を手動取得</button>
+     <small>最終取得 ${esc(fetchedAt||'未取得')}</small><span role="status">${esc(backlogMessage)}</span></div>
+     ${backlog.filter(c=>registered.has(c.id)&&!backlogSynced.has(c.id)).map(backlogCard).join('')}`};
+ }
+ function backlogPage(){
+  const items=backlog.map(backlogCard).join('');
   return `<section class="panel notion-panel notion-backlog-panel">
    <div class="panel-heading"><h2>次回タスクの候補</h2><a href="${esc(backlogSheet)}" target="_blank" rel="noopener noreferrer" class="text-button">スプレッドシートで確認</a></div>
    <p class="muted">スプレッドシート「Sora Office 連携タスク管理」の「対応可能」候補だけを手動で取得します。ToDoに登録すると、シート側の状態も「進行中」と指定した予定日に更新します。</p>
@@ -4151,7 +4215,7 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
     if(!fields.length||Object.keys(selected).length!==fields.length){toast('すべての要確認タスクで解決方法を選択してください。');return true;}
     if(!confirm('選択した内容を両方へ反映します。よろしいですか？'))return true;
     sync(selected);
-  }else if(action==='load-backlog')loadBacklog();else if(action==='load')load();else if(action==='new'){editing='';formDraft=null;render();}
+  }else if(action==='load-morning-backlog')loadBacklog(false);else if(action==='load-backlog')loadBacklog();else if(action==='load')load();else if(action==='new'){editing='';formDraft=null;render();}
   else if(action==='cancel'){editing='__closed__';formDraft=null;render();}
   return true;
  }
@@ -4183,7 +4247,7 @@ function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  function homeSync(){
   return `<section class="panel"><div class="panel-heading"><h2>Notionのタスク同期</h2><a class="text-button" href="#share">同期設定${conflicts.length?`（要確認 ${conflicts.length}件）`:''}</a></div><div class="workspace-actions"><button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button><span role="status">${esc(syncStatus)}</span></div></section>`;
  }
- return {page,homeSync,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
+ return {page,morningSheet,homeSync,taskNotice,taskControls,settingsPanel,click,change,input,submit,load,sync};
 }
 
 
@@ -5553,7 +5617,7 @@ const diary=createDiary({escapeHTML,render,toast,icon,getTimeRecords:()=>data.re
   catch{storageError='クラウドから取得した時間記録を確認できません。書き込みを停止しました。';}
   try{const v=JSON.parse(localStorage.getItem('toki-input-defaults-v2'));if(v&&v.projects)inputDefaults=v;}catch{}
   lifeLog.onStorage({key:null});workspace.reload();render();
-},onUnauthorized(){showAuth();},onStatus(){const badge=$('#save-status');if(badge){const state=cloud.status(),labels={loading:'接続中',local:'端末保存',setup:'初回設定',choose:'確認待ち',ready:'同期済み',dirty:'同期中',conflict:'競合あり',error:'同期エラー'};badge.textContent=labels[state]||state;badge.dataset.cloudStatus=state;}
+},onUnauthorized(){showAuth();},onStatus(){const badge=$('#save-status');if(badge){const state=cloud.status(),labels={loading:'接続中',local:'端末保存',setup:'初回設定',choose:'確認待ち',ready:'同期済み',unchecked:'手動確認待ち',dirty:'手動送信待ち',conflict:'競合あり',error:'同期エラー'};badge.textContent=labels[state]||state;badge.dataset.cloudStatus=state;}
   const box=$('#cloud-panel-container');if(box)box.innerHTML=cloud.panel();
 }});
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,5000);}
@@ -5604,11 +5668,11 @@ function dashboard(){
   const today=localDate(),todayMinutes=activeRecords(data).filter(r=>r.date===today).reduce((sum,r)=>sum+r.minutes,0);
   const todayTime=todayMinutes?`${Math.floor(todayMinutes/60)?Math.floor(todayMinutes/60)+'時間':''}${todayMinutes%60?todayMinutes%60+'分':''}`:'0分';
   return `<div class="home-dashboard"><h1 class="visually-hidden">今日の作業と記録</h1>
-  <div class="home-stage-work">${workspace.actionBoard(true)}${workspace.linksHome(true)}</div>
+  <div class="home-stage-work">${workspace.actionBoard(true,notion.morningSheet())}${workspace.linksHome(true)}</div>
   ${notion.homeSync()}
   <div class="home-dashboard-grid home-stage-life">
     ${workspace.quickHome(true)}${workspace.habitHome()}${lifeLog.home()}
-    <section class="panel home-card home-time" aria-label="時間の記録"><div class="panel-heading"><h2>時間の記録</h2><a class="text-button" href="#records">記録を確認</a></div><div class="home-time-summary"><span>今日の合計</span><strong>${todayTime}</strong></div><button type="button" class="button primary home-time-add" data-action="add">${icon('plus')}時間を記録</button></section>
+    <section class="panel home-card home-time" aria-label="時間の記録"><div class="panel-heading"><h2>時間の記録</h2><a class="text-button" href="#diary">日記</a><a class="text-button" href="#records">記録を確認</a></div><div class="home-time-summary"><span>今日の合計</span><strong>${todayTime}</strong></div><button type="button" class="button primary home-time-add" data-action="add">${icon('plus')}時間を記録</button></section>
   </div>
 </div>`;
 }
@@ -5808,7 +5872,7 @@ async function authCall(url,options={}){
   const result=await response.json().catch(()=>({error:'サーバーの応答を読み取れません。'}));
   return {ok:response.ok,...result};
 }
-async function afterLogin(){appUnlocked=true;authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;renderWorkTimerBar();syncTimerTicker();render();await cloud.init();if(location.hash==='#baseball')await baseball.load();}
+async function afterLogin(){appUnlocked=true;authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;renderWorkTimerBar();syncTimerTicker();render();if(location.hash==='#baseball')await baseball.load();}
 authForm.addEventListener('submit',async e=>{
   e.preventDefault();if(authBusy)return;authBusy=true;
   const button=authForm.querySelector('button[type="submit"]');button.disabled=true;authError.textContent='';

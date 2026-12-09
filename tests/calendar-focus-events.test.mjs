@@ -39,14 +39,16 @@ test('three daily focus tasks are independent from due dates, limit at three and
  assert(w.tasks.every(t=>t.due==='2027-03-15'));
  w=workspaceDelete(w,'tasks',ids[2]);assert.deepEqual(w.focusDays['2026-11-02'],[ids[1],ids[3]]);
 });
-test('completed/stale selected tasks do not block a replacement, waiting tasks cannot be selected',()=>{
+test('completed selections survive reload and new picks until explicitly removed',()=>{
  let w=workspaceFresh();for(let i=0;i<4;i++)w=workspaceChange(w,'tasks',task(`仕事${i}`), '',uid);
- for(let i=0;i<3;i++)w=workspaceToggleFocus(w,'2026-11-02',w.tasks[i].id);
- w=workspaceSetTaskStatus(w,w.tasks[0].id,'done','2026-11-02',uid);
- w=workspaceToggleFocus(w,'2026-11-02',w.tasks[3].id);
- assert.equal(w.focusDays['2026-11-02'].length,3);assert(!w.focusDays['2026-11-02'].includes(w.tasks[0].id));
- w=workspaceSetTaskStatus(w,w.tasks[3].id,'waiting','2026-11-02',uid);
- assert.throws(()=>workspaceToggleFocus(w,'2026-11-02',w.tasks[3].id),/着手/);
+ const day='2026-11-02',ids=w.tasks.map(t=>t.id);
+ for(const id of ids.slice(0,3))w=workspaceToggleFocus(w,day,id);
+ w=workspaceValidate(JSON.parse(JSON.stringify(workspaceSetTaskStatus(w,ids[0],'done',day,uid))));
+ assert.throws(()=>workspaceToggleFocus(w,day,ids[3]),/3件/);
+ assert.deepEqual(w.focusDays[day],ids.slice(0,3));
+ w=workspaceToggleFocus(w,day,ids[1]);
+ w=workspaceToggleFocus(w,day,ids[3]);
+ assert.deepEqual(w.focusDays[day],[ids[0],ids[2],ids[3]]);
 });
 test('calendar month/week boundaries are correct and tasks, events, habit checks co-exist',()=>{
  const month=calendarPeriod('month','2026-11-15');assert.deepEqual(month,{start:'2026-11-01',end:'2026-12-12'});

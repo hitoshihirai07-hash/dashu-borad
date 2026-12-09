@@ -176,7 +176,7 @@ const diary=createDiary({escapeHTML,render,toast,icon,getTimeRecords:()=>data.re
   catch{storageError='クラウドから取得した時間記録を確認できません。書き込みを停止しました。';}
   try{const v=JSON.parse(localStorage.getItem('toki-input-defaults-v2'));if(v&&v.projects)inputDefaults=v;}catch{}
   lifeLog.onStorage({key:null});workspace.reload();render();
-},onUnauthorized(){showAuth();},onStatus(){const badge=$('#save-status');if(badge){const state=cloud.status(),labels={loading:'接続中',local:'端末保存',setup:'初回設定',choose:'確認待ち',ready:'同期済み',dirty:'同期中',conflict:'競合あり',error:'同期エラー'};badge.textContent=labels[state]||state;badge.dataset.cloudStatus=state;}
+},onUnauthorized(){showAuth();},onStatus(){const badge=$('#save-status');if(badge){const state=cloud.status(),labels={loading:'接続中',local:'端末保存',setup:'初回設定',choose:'確認待ち',ready:'同期済み',unchecked:'手動確認待ち',dirty:'手動送信待ち',conflict:'競合あり',error:'同期エラー'};badge.textContent=labels[state]||state;badge.dataset.cloudStatus=state;}
   const box=$('#cloud-panel-container');if(box)box.innerHTML=cloud.panel();
 }});
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,5000);}
@@ -227,11 +227,11 @@ function dashboard(){
   const today=localDate(),todayMinutes=activeRecords(data).filter(r=>r.date===today).reduce((sum,r)=>sum+r.minutes,0);
   const todayTime=todayMinutes?`${Math.floor(todayMinutes/60)?Math.floor(todayMinutes/60)+'時間':''}${todayMinutes%60?todayMinutes%60+'分':''}`:'0分';
   return `<div class="home-dashboard"><h1 class="visually-hidden">今日の作業と記録</h1>
-  <div class="home-stage-work">${workspace.actionBoard(true)}${workspace.linksHome(true)}</div>
+  <div class="home-stage-work">${workspace.actionBoard(true,notion.morningSheet())}${workspace.linksHome(true)}</div>
   ${notion.homeSync()}
   <div class="home-dashboard-grid home-stage-life">
     ${workspace.quickHome(true)}${workspace.habitHome()}${lifeLog.home()}
-    <section class="panel home-card home-time" aria-label="時間の記録"><div class="panel-heading"><h2>時間の記録</h2><a class="text-button" href="#records">記録を確認</a></div><div class="home-time-summary"><span>今日の合計</span><strong>${todayTime}</strong></div><button type="button" class="button primary home-time-add" data-action="add">${icon('plus')}時間を記録</button></section>
+    <section class="panel home-card home-time" aria-label="時間の記録"><div class="panel-heading"><h2>時間の記録</h2><a class="text-button" href="#diary">日記</a><a class="text-button" href="#records">記録を確認</a></div><div class="home-time-summary"><span>今日の合計</span><strong>${todayTime}</strong></div><button type="button" class="button primary home-time-add" data-action="add">${icon('plus')}時間を記録</button></section>
   </div>
 </div>`;
 }
@@ -431,7 +431,7 @@ async function authCall(url,options={}){
   const result=await response.json().catch(()=>({error:'サーバーの応答を読み取れません。'}));
   return {ok:response.ok,...result};
 }
-async function afterLogin(){appUnlocked=true;authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;renderWorkTimerBar();syncTimerTicker();render();await cloud.init();if(location.hash==='#baseball')await baseball.load();}
+async function afterLogin(){appUnlocked=true;authScreen.hidden=true;$('.sidebar').inert=false;$('.workspace').inert=false;renderWorkTimerBar();syncTimerTicker();render();if(location.hash==='#baseball')await baseball.load();}
 authForm.addEventListener('submit',async e=>{
   e.preventDefault();if(authBusy)return;authBusy=true;
   const button=authForm.querySelector('button[type="submit"]');button.disabled=true;authError.textContent='';

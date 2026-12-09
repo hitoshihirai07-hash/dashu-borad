@@ -40,7 +40,7 @@ test('cloud client preserves local data until explicit initial upload, then safe
  await c.init();assert.equal(c.status(),'setup');assert.equal(server,null);
  c.backup();await c.act('start');assert.equal(c.status(),'ready');assert.equal(revision,1);assert.equal(backups.length,1);
  const old=local.getItem('toki-records-v1');c.setItem('toki-records-v1',old.replace('記事','記事改定'));
- assert.equal(c.status(),'dirty');await new Promise(resolve=>setTimeout(resolve,350));assert.equal(c.status(),'ready');assert.match(server.sections['toki-records-v1'],/記事改定/);
+ assert.equal(c.status(),'dirty');await new Promise(resolve=>setTimeout(resolve,350));assert.equal(revision,1);await c.act('send');assert.equal(c.status(),'ready');assert.match(server.sections['toki-records-v1'],/記事改定/);
 });
 test('concurrent cloud clients CAS detects conflict and keeps local unsent data',async()=>{
  const initial=collectCloudData(store());let server=initial,revision=1;
@@ -48,7 +48,7 @@ test('concurrent cloud clients CAS detects conflict and keeps local unsent data'
  const local=store(),c=createCloudSync({storage:local,fetcher,loc:{protocol:'https:'},download(){},onApply(){},onStatus(){}});
  await c.init();assert.equal(c.status(),'ready');revision++;
  const before=local.getItem('toki-records-v1')||JSON.stringify(fresh());c.setItem('toki-records-v1',before.replace('"records":[]','"records":[ ]'));
- await new Promise(r=>setTimeout(r,350));assert.equal(c.status(),'conflict');assert.equal(local.getItem('toki-records-v1').includes('[ ]'),true);
+ await c.act('send');assert.equal(c.status(),'conflict');assert.equal(local.getItem('toki-records-v1').includes('[ ]'),true);
 });
 const envBase={OWNER_EMAIL:'owner@example.com',LOGIN_PASSWORD:'simplePass1'};
 function fakeDb(){const rows=new Map();return {prepare(sql){let args=[];return {bind(...v){args=v;return this;},async first(){const row=rows.get(args[0]);return row?{revision:row.revision,payload:row.payload}:null;},async run(){

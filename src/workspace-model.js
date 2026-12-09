@@ -421,11 +421,32 @@ export function workspaceToggleFocus(current,day,taskId){
   current=workspaceValidate(current);
   if(!validDay(day))throw Error('日付が不正です。');
   const task=current.tasks.find(t=>t.id===taskId);
-  if(!task||['done','waiting','someday'].includes(task.status))throw Error('着手できるタスクを選んでください。');
-  const ids=(current.focusDays[day]||[]).filter(id=>current.tasks.some(t=>t.id===id&&!['done','waiting','someday'].includes(t.status))),index=ids.indexOf(taskId);
-  if(index>=0)ids.splice(index,1);else{if(ids.length>=3)throw Error('今日やるタスクは最大3件です。');ids.push(taskId);}
+  const ids=[...(current.focusDays[day]||[])],index=ids.indexOf(taskId);
+  if(index>=0)ids.splice(index,1);
+  else{
+    if(!task||['done','waiting','someday'].includes(task.status))throw Error('着手できるタスクを選んでください。');
+    if(ids.length>=3)throw Error('今日やるタスクは最大3件です。');
+    ids.push(taskId);
+  }
   const focusDays={...current.focusDays};if(ids.length)focusDays[day]=ids;else delete focusDays[day];
   return workspaceValidate({...current,focusDays});
+}
+export function morningCandidates(tasks,external,day,selected){
+  const reasons=['本日予定・優先度高','期限超過または進行中','本日予定','観戦メモの次回候補','着手可能'];
+  const priorities={high:0,'高':0,normal:1,'中':1,low:2,'低':2};
+  const registered=new Set(tasks.map(t=>t.sourceNotionPage));
+  const rank=(t,sheet)=>!sheet&&t.due===day&&t.priority==='high'?0:
+    !sheet&&((t.due&&t.due<day)||t.status==='doing')?1:!sheet&&t.due===day?2:
+    t.project==='プロ野球観戦メモ'&&(sheet||t.sourceNotionPage)?3:4;
+  const rows=(items,sheet)=>items.map(task=>{
+    const group=rank(task,sheet);
+    return {task,sheet,group,reason:reasons[group]};
+  });
+  return [...rows(tasks.filter(t=>!selected.includes(t.id)&&['todo','doing'].includes(t.status)),false),
+    ...rows(external.filter(t=>t.status==='対応可能'&&!registered.has(t.id)),true)]
+    .sort((a,b)=>a.group-b.group||(priorities[a.task.priority]??1)-(priorities[b.task.priority]??1)||
+      ((a.sheet?'':a.task.due)||'9999').localeCompare((b.sheet?'':b.task.due)||'9999')||
+      (a.task.estimateMinutes??Infinity)-(b.task.estimateMinutes??Infinity)||a.task.title.localeCompare(b.task.title,'ja'));
 }
 export function calendarPeriod(view,day){
   if(!validDay(day))throw Error('カレンダーの日付が不正です。');
@@ -552,11 +573,12 @@ export function taskWorkSummary(taskId,records=[],reviews=[]){
 // ジャビス（ChatGPT Dots）向け定型プロンプト定義
 export const JARVIS_PROMPT_TYPES = Object.freeze([
   {id:'next_action', label:'次回作業の提案'},
+  {id:'today_consult', label:'今日のタスク相談'},
   {id:'project_progress', label:'プロジェクトの進捗確認'},
   {id:'unfinished_check', label:'未完了タスク・作業漏れの確認'},
   {id:'improvement_plan', label:'プロジェクトの改善案作成'},
   {id:'note_support', label:'note制作支援'},
-  {id:'implementation_prompt', label:'Antigravity・Codex向け実装プロンプトの作成'}
+  {id:'implementation_prompt', label:'Codex向け実装プロンプトの作成'}
 ]);
 
 // 対象期間キーを表示文字列へ変換する
@@ -579,12 +601,13 @@ export function buildJarvisPrompt({type='next_action',project='',task=null,perio
   const targetTask=task&&typeof task==='object'?String(task.title||'').trim():String(task||'').trim();
   const periodText=jarvisPeriodLabel(period,today);
   const extras={
+    today_consult:'2027年のテーマは「定着」。プロ野球観戦メモを最優先に、今日の集中候補を最大3件、理由とともに挙げ、本人の選択を待ってください。',
     next_action:'特に、直近の作業記録と「次回やること」を踏まえて、次に着手すべき具体的な作業を優先度順に提案してください。',
     project_progress:'完了済みタスク・進行中タスク・未着手タスク・累計作業時間と最新の作業記録を整理し、現在の到達点と滞留している作業を明確にしてください。',
     unfinished_check:'未完了タスク、期限超過・日付未定のタスク、途中のまま継続になっている作業記録や引き継ぎ漏れがないか洗い出し、確認すべき項目を優先度順に整理してください。',
     improvement_plan:'過去の作業記録に残された「気づき・課題」と完了済み作業を踏まえ、既存作業と重複しない改善案を作成してください。',
     note_support:'これまでの作業記録・気づき・課題・完了済みタスクの中から、note記事のテーマ候補、構成案、実体験として書けるポイントを整理してください。',
-    implementation_prompt:'対象プロジェクトや対象タスクの経緯・気づき・課題・次回やることを踏まえ、AntigravityまたはCodexにそのまま渡せる実装依頼プロンプト案（目的・調査ポイント・要件・検証項目）を作成してください。'
+    implementation_prompt:'対象プロジェクトや対象タスクの経緯・気づき・課題・次回やることを踏まえ、Codexにそのまま渡せる実装依頼プロンプト案（目的・調査ポイント・要件・検証項目）を作成してください。'
   };
   const header=[`【依頼内容】${spec.label}`];
   if(targetProject)header.push(`【対象プロジェクト】${targetProject}`);
@@ -593,7 +616,10 @@ export function buildJarvisPrompt({type='next_action',project='',task=null,perio
   return [
     header.join('\n'),
     '',
-    'Notionの「ときの記録 連携タスクDB」を優先的に確認し、対象プロジェクトの完了済みタスク、未完了タスク、作業記録、次回やることを整理してください。必要に応じてGitHubや関連する既存のNotionデータベースも確認してください。',
+    'ChatGPTは相談、Workは調査・分析・資料作成、Codexは実装、ジャビス（ChatGPT Dots）は進捗確認・提案を担当します。',
+    '次回候補はスプレッドシート「連携タスク管理」の「次回候補タスク」で確認し、既存タスク・候補との重複を避けてください。健康情報は本人が明示選択した場合だけ参照してください。',
+    'プロ野球観戦メモは新規記事・記事間連携・再訪導線を優先し、誤りのない既存記事のリライトは提案しないでください。',
+    '運営記録とNotionの「ときの記録 連携タスクDB」を優先的に確認し、対象プロジェクトの完了済みタスク、未完了タスク、作業記録、次回やることを整理してください。必要に応じてGitHubや関連する既存のNotionデータベースも確認してください。',
     '',
     '過去に完了した作業と重複しないように、現在の進捗、残っている課題、次に実施すべき作業を提案してください。',
     extras[spec.id]||'',
