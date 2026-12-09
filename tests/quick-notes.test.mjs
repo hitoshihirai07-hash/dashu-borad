@@ -154,7 +154,9 @@ test('compact home shows every today task irrespective of status, not unrelated 
    for(const title of ['今日進行中','今日未着手','今日待機中','今日完了','今日いつかやる'])assert.match(tasks,new RegExp(title));
    for(const status of ['進行中','未着手','待機中','完了','いつかやる'])assert.match(tasks,new RegExp(`>${status}<`));
    assert.doesNotMatch(tasks,/別日の進行中|今日の予定|今日やる3件に選択/);
-   assert.match(tasks,/data-workspace-new-dated-task="2026-11-03"/);
+   assert.match(tasks,/href="#notion-backlog"/);
+   assert.match(tasks,/data-workspace-work-start=/);
+   assert.doesNotMatch(tasks,/全タスクから選ぶ|集中枠|今日のタスク相談|data-workspace-new-dated-task/);
    assert.match(memo,/href="#quick-notes"/);
    assert.doesNotMatch(memo,/この本文は一覧だけで見る|最近のメモ/);
    assert.match(h.ui.quickNotesPage(),/この本文は一覧だけで見る/);

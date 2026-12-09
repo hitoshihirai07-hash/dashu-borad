@@ -1,4 +1,4 @@
-import {morningCandidates,workspaceToggleFocus,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
+import {WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
 
 export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
   let value=workspaceFresh(),error='',filter='',search='',taskView='pending',quickSearch='',quickEditId='',pendingQuickNoteId='',formType='tasks',formId='';
@@ -320,7 +320,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   }
 
   // One daily task board, driven by the existing task store. No automatic rescheduling.
-  function actionBoard(compact=false,sheet=null){
+  function actionBoard(){
     const today=localDate(),tomorrow=makeDay(today,1);
     const weekEnd=makeDay(today,6-(new Date(today+'T12:00:00').getDay()+6)%7);
     const eligible=t=>!['waiting','someday'].includes(t.status);
@@ -357,36 +357,6 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       :actionView==='undated'
         ?group('日付未定（着手可能）',undated)
         :group(displayDay(activeDay),rowsOn(activeDay));
-    if(compact){
-      const ids=value.focusDays[activeDay]||[];
-      const tasks=new Map(value.tasks.map(t=>[t.id,t]));
-      const detail=t=>`<button class="text-button" data-workspace-select-task="${esc(t.id)}">${esc(t.title)}</button>`;
-      const control=(id,label,move='')=>`<button class="button secondary" data-workspace-focus-id="${esc(id)}" data-day="${activeDay}" data-move="${move}">${label}</button>`;
-      const selected=ids.map((id,index)=>{
-        const t=tasks.get(id);if(!t)return control(id,'不明なタスクを解除');
-        return `<div class="morning-row">${detail(t)} ${esc(completedLabel(t))}
-          ${t.workUrl?`<a href="${esc(t.workUrl)}" target="_blank" rel="noopener noreferrer">作業リンク</a>`:''}
-          ${t.status!=='done'?`<label><input type="checkbox" data-workspace-complete="${esc(id)}">完了</label>`:''}
-          ${index?control(id,'↑','-1'):''}${index+1<ids.length?control(id,'↓','1'):''}${control(id,'解除')}</div>`;
-      }).join('');
-      const candidates=morningCandidates(value.tasks,sheet?.items||[],activeDay,ids);
-      const row=({task:t,sheet:external,reason})=>{
-        const role=external?t.role:(t.sourceNotionPage&&t.workTools)||(t.assignee==='ai'?t.aiService||'AI':'本人');
-        const priority=({high:'高',normal:'中',low:'低'})[t.priority]||t.priority||'未設定';
-        return `<div class="morning-row">${external?esc(t.title):detail(t)}
-          <small>${external?'シート候補':'既存タスク'} ・ ${esc(t.project||'未分類')} ・ ${esc(role||'担当未登録')} ・ 優先度${esc(priority)} ・ ${t.estimateMinutes?esc(t.estimateMinutes)+'分':'見積未登録'} ・ ${reason}</small>
-          ${external?sheet.card(t):control(t.id,'集中枠に追加')}</div>`;
-      };
-      const review=taskBuckets(value.tasks,activeDay).review;
-      return `<section class="panel action-board action-board-compact" aria-label="これからやること">
-        <div class="panel-heading"><h2>${activeDay===today?'今日やること':'この日にやること'} <small>${ids.length}/3</small></h2><input id="workspace-action-date" aria-label="集中枠の日付" type="date" value="${activeDay}"></div>
-        ${selected||'<p>今日取り組むタスクを選んでください。</p>'}
-        <details><summary>全タスクから選ぶ</summary>${value.tasks.map(t=>`<div class="morning-row">${detail(t)} ${esc(completedLabel(t))} ${['todo','doing'].includes(t.status)&&!ids.includes(t.id)?control(t.id,'追加'):''}</div>`).join('')}<a href="#tasks">タスク一覧へ</a></details>
-        <h3>おすすめ候補</h3><button class="text-button" data-workspace-morning-consult>今日のタスク相談をコピー</button>${candidates.slice(0,2).map(row).join('')||'候補はありません。'}
-        ${candidates.length>2?`<details><summary>ほかの候補 ${candidates.length-2}件</summary>${candidates.slice(2).map(row).join('')}</details>`:''}
-        ${sheet?.controls||''}${review.length?`<details><summary>確認期限が来た待機タスク ${review.length}件</summary>${review.map(detail).join('')}</details>`:''}
-        </section>`;
-    }
     const overdue=taskBuckets(value.tasks,today).overdue;
     return `<section class="panel action-board" aria-label="日別ToDo">
       <div class="panel-heading action-board-heading"><div><h2>これからやること</h2><p>今日のタスク・明日のタスクを日付で確認。変更・完了もここで操作できます。</p></div><a href="#tasks" class="text-button">タスク一覧へ</a></div>
@@ -406,8 +376,25 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         Number(a.status==='done')-Number(b.status==='done')||
         Number(b.priority==='high')-Number(a.priority==='high')||
         a.title.localeCompare(b.title,'ja'));
-      const overdue=taskBuckets(value.tasks,today).overdue;
-      return `<section class="panel home-card home-doing" aria-label="今日のタスク"><div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><div class="workspace-inline"><button type="button" class="text-button" data-workspace-open-planner="${today}">1日手帳</button><a class="text-button" href="#tasks">すべて見る</a></div></div>${overdueNotice(overdue,true)}<div class="home-doing-list">${todayTasks.map(t=>`<button type="button" class="home-doing-item ${t.status==='done'?'is-done':''}" data-workspace-select-task="${esc(t.id)}" title="${esc(t.title)}"><span class="home-doing-title">${esc(t.title)}</span><span class="home-task-status" data-status="${esc(t.status)}">${esc(completedLabel(t))}</span><span class="home-doing-project">${esc(t.project||'未分類')}</span></button>`).join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div><div class="home-card-actions"><button type="button" class="text-button" data-workspace-new-dated-task="${today}">＋ 今日のタスクを追加</button></div></section>`;
+      const overdueCount=taskBuckets(value.tasks,today).overdue.length;
+      const timer=workTimer?.get?.();
+      const rows=todayTasks.map(t=>{
+        const id=esc(t.id),active=timer?.taskId===t.id;
+        const actionable=t.status==='todo'||t.status==='doing';
+        return `<div class="home-doing-item ${t.status==='done'?'is-done':''}">
+          <div class="action-preview-main"><button type="button" class="action-preview-title" data-workspace-select-task="${id}" title="${esc(t.title)}">${esc(t.title)}</button>
+          <span class="home-doing-project">${esc(t.project||'未分類')}</span></div>
+          <span class="home-task-status" data-status="${esc(t.status)}">${esc(completedLabel(t))}</span>
+          ${actionable&&!timer?`<button type="button" class="text-button" data-workspace-work-start="${id}">開始</button>`:''}
+          ${active?`<button type="button" class="text-button" data-workspace-work-finish="${id}" data-outcome="done">完了・記録</button>`:
+            actionable?`<label><input type="checkbox" data-workspace-complete="${id}">完了</label>`:''}
+        </div>`;
+      });
+      return `<section class="panel home-card home-doing" aria-label="今日のタスク">
+        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><a class="text-button" href="#tasks">タスク管理</a></div>
+        ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
+        <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
+        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div></section>`;
     }
     const today=localDate(),b=taskBuckets(value.tasks,today),focus=[...b.overdue,...b.today,...value.tasks.filter(t=>t.status==='doing'&&!b.overdue.includes(t)&&!b.today.includes(t)),...b.upcoming].slice(0,6);
     const personal=value.events.filter(e=>e.date===today).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
@@ -728,21 +715,6 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       if(button.dataset.workspaceNewReview!==undefined){openReview(button.dataset.workspaceNewReview,button.dataset.taskId||'');return true;}
       if(button.dataset.workspaceEventStatus){save(workspaceSetEventStatus(value,button.dataset.workspaceEventStatus,button.dataset.status,uid));toast(button.dataset.status==='done'?'予定を完了にしました。':'予定に戻しました。');return true;}
       if(button.dataset.workspaceNewEvent){calendarDate=button.dataset.workspaceNewEvent;open('events','',{date:calendarDate});return true;}
-      if(button.dataset.workspaceMorningConsult!==undefined){
-        copyText(buildJarvisPrompt({type:'today_consult',today:localDate(),period:'today'}));return true;
-      }
-      if(button.dataset.workspaceFocusId){
-        const {workspaceFocusId:id,day,move}=button.dataset;
-        if(!move)save(workspaceToggleFocus(value,day,id));
-        else{
-          const ids=[...(value.focusDays[day]||[])],index=ids.indexOf(id),to=index+Number(move);
-          if(index>=0&&to>=0&&to<ids.length){
-            [ids[index],ids[to]]=[ids[to],ids[index]];
-            save(workspaceValidate({...value,focusDays:{...value.focusDays,[day]:ids}}));
-          }
-        }
-        return true;
-      }
       if(button.dataset.workspaceNewDatedTask){open('tasks','',{due:button.dataset.workspaceNewDatedTask});return true;}
       if(button.dataset.workspaceNewAiTask){open('tasks','',{due:button.dataset.workspaceNewAiTask,assignee:'ai',aiState:'not_requested'});return true;}
       if(button.dataset.workspaceOpenPlanner){calendarDate=button.dataset.workspaceOpenPlanner;calendarView='day';location.hash='#calendar';render();return true;}
@@ -765,7 +737,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       if(button.dataset.workspaceWorkStart){workTimer?.start?.(button.dataset.workspaceWorkStart);return true;}
       if(button.dataset.workspaceWorkPause){workTimer?.pause?.();return true;}
       if(button.dataset.workspaceWorkResume){workTimer?.resume?.();return true;}
-      if(button.dataset.workspaceWorkFinish){workTimer?.finish?.();return true;}
+      if(button.dataset.workspaceWorkFinish){workTimer?.finish?.(button.dataset.outcome);return true;}
       if(button.dataset.workspaceJarvisCopy!==undefined){
         const container=button.closest?.('.work-jarvis-section');
         const type=container?.querySelector?.('[data-jarvis-type]')?.value||jarvisType;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceToggleFocus,calendarPeriod,calendarItems,workspaceSetTaskStatus,workspaceToggleHabit} from '../src/workspace-model.js';
+import {workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,calendarPeriod,calendarItems,workspaceSetTaskStatus,workspaceToggleHabit} from '../src/workspace-model.js';
 import {collectCloudData,validateCloudData,nonEmptyCloudData} from '../src/cloud-schema.js';
 import {createWorkspace} from '../src/workspace.js';
 let nextId=0;const uid=()=>`new-${++nextId}`;
@@ -10,7 +10,7 @@ test('backward compatible workspace and cloud schema preserve personal events an
  assert.deepEqual(workspaceValidate(legacy).events,[]);assert.deepEqual(workspaceValidate(legacy).focusDays,{});
  let w=workspaceChange(legacy,'events',{title:'東京ドームへ',date:'2026-11-15',time:'18:00',allDay:false,note:'応援グッズを持参'},'',uid);
  w=workspaceChange(w,'tasks',task('データ更新'),'',uid);
- w=workspaceToggleFocus(w,'2026-11-02',w.tasks[0].id);
+ w.focusDays={'2026-11-02':[w.tasks[0].id]};
  const storage={getItem:k=>k==='toki-workspace-v1'?JSON.stringify(w):null};
  const payload=collectCloudData(storage);assert.equal(nonEmptyCloudData(payload),true);validateCloudData(payload);
  const restored=workspaceValidate(JSON.parse(payload.sections['toki-workspace-v1']));
@@ -27,28 +27,6 @@ test('invalid dates, invalid times and oversized notes are rejected for events',
  const base={title:'外出',date:'2026-11-05',allDay:false,time:''};
  for(const p of [{date:'2026-02-30'},{date:''},{time:'25:00'},{time:'10:99'},{allDay:true,time:'10:00'},{note:'a'.repeat(2001)}])
    assert.throws(()=>workspaceChange(workspaceFresh(),'events',{...base,...p},'',uid),/不正|文字数|入力/);
-});
-test('three daily focus tasks are independent from due dates, limit at three and can be unselected',()=>{
- let w=workspaceFresh();for(let i=0;i<4;i++)w=workspaceChange(w,'tasks',task(`タスク${i}`,'2027-03-15'),'',uid);
- const ids=w.tasks.map(t=>t.id);
- for(let i=0;i<3;i++)w=workspaceToggleFocus(w,'2026-11-02',ids[i]);
- assert.deepEqual(w.focusDays['2026-11-02'],ids.slice(0,3));
- assert.throws(()=>workspaceToggleFocus(w,'2026-11-02',ids[3]),/3件/);
- w=workspaceToggleFocus(w,'2026-11-02',ids[0]);w=workspaceToggleFocus(w,'2026-11-02',ids[3]);
- assert.deepEqual(w.focusDays['2026-11-02'],ids.slice(1));
- assert(w.tasks.every(t=>t.due==='2027-03-15'));
- w=workspaceDelete(w,'tasks',ids[2]);assert.deepEqual(w.focusDays['2026-11-02'],[ids[1],ids[3]]);
-});
-test('completed selections survive reload and new picks until explicitly removed',()=>{
- let w=workspaceFresh();for(let i=0;i<4;i++)w=workspaceChange(w,'tasks',task(`仕事${i}`), '',uid);
- const day='2026-11-02',ids=w.tasks.map(t=>t.id);
- for(const id of ids.slice(0,3))w=workspaceToggleFocus(w,day,id);
- w=workspaceValidate(JSON.parse(JSON.stringify(workspaceSetTaskStatus(w,ids[0],'done',day,uid))));
- assert.throws(()=>workspaceToggleFocus(w,day,ids[3]),/3件/);
- assert.deepEqual(w.focusDays[day],ids.slice(0,3));
- w=workspaceToggleFocus(w,day,ids[1]);
- w=workspaceToggleFocus(w,day,ids[3]);
- assert.deepEqual(w.focusDays[day],[ids[0],ids[2],ids[3]]);
 });
 test('calendar month/week boundaries are correct and tasks, events, habit checks co-exist',()=>{
  const month=calendarPeriod('month','2026-11-15');assert.deepEqual(month,{start:'2026-11-01',end:'2026-12-12'});

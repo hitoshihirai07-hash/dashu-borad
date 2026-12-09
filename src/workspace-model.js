@@ -158,7 +158,7 @@ export function workspaceValidate(value){
   const rawFocus=value.focusDays??{},focusDays={};
   if(!rawFocus||typeof rawFocus!=='object'||Array.isArray(rawFocus)||Object.keys(rawFocus).length>5000)throw Error('今日やるタスクの保存形式が不正です。');
   for(const [day,ids] of Object.entries(rawFocus)){
-    if(!validDay(day)||!Array.isArray(ids)||ids.length>3||ids.some(id=>typeof id!=='string'||!id||id.length>160)||new Set(ids).size!==ids.length)throw Error('今日やるタスクは1日3件までです。');
+    if(!validDay(day)||!Array.isArray(ids)||ids.some(id=>typeof id!=='string'||!id||id.length>160)||new Set(ids).size!==ids.length)throw Error('旧タスク選択データの形式が不正です。');
     if(ids.length)focusDays[day]=[...ids];
   }
   out.focusDays=focusDays;
@@ -416,38 +416,6 @@ export function workspaceToggleTaskStep(current,id,index,makeId){
   return workspaceChange(current,'tasks',{steps:t.steps.map((s,i)=>i===index?{...s,done:!s.done}:s)},id,makeId);
 }
 
-// Choose up to three EXISTING, actionable tasks for a day. This does not change their due dates.
-export function workspaceToggleFocus(current,day,taskId){
-  current=workspaceValidate(current);
-  if(!validDay(day))throw Error('日付が不正です。');
-  const task=current.tasks.find(t=>t.id===taskId);
-  const ids=[...(current.focusDays[day]||[])],index=ids.indexOf(taskId);
-  if(index>=0)ids.splice(index,1);
-  else{
-    if(!task||['done','waiting','someday'].includes(task.status))throw Error('着手できるタスクを選んでください。');
-    if(ids.length>=3)throw Error('今日やるタスクは最大3件です。');
-    ids.push(taskId);
-  }
-  const focusDays={...current.focusDays};if(ids.length)focusDays[day]=ids;else delete focusDays[day];
-  return workspaceValidate({...current,focusDays});
-}
-export function morningCandidates(tasks,external,day,selected){
-  const reasons=['本日予定・優先度高','期限超過または進行中','本日予定','観戦メモの次回候補','着手可能'];
-  const priorities={high:0,'高':0,normal:1,'中':1,low:2,'低':2};
-  const registered=new Set(tasks.map(t=>t.sourceNotionPage));
-  const rank=(t,sheet)=>!sheet&&t.due===day&&t.priority==='high'?0:
-    !sheet&&((t.due&&t.due<day)||t.status==='doing')?1:!sheet&&t.due===day?2:
-    t.project==='プロ野球観戦メモ'&&(sheet||t.sourceNotionPage)?3:4;
-  const rows=(items,sheet)=>items.map(task=>{
-    const group=rank(task,sheet);
-    return {task,sheet,group,reason:reasons[group]};
-  });
-  return [...rows(tasks.filter(t=>!selected.includes(t.id)&&['todo','doing'].includes(t.status)),false),
-    ...rows(external.filter(t=>t.status==='対応可能'&&!registered.has(t.id)),true)]
-    .sort((a,b)=>a.group-b.group||(priorities[a.task.priority]??1)-(priorities[b.task.priority]??1)||
-      ((a.sheet?'':a.task.due)||'9999').localeCompare((b.sheet?'':b.task.due)||'9999')||
-      (a.task.estimateMinutes??Infinity)-(b.task.estimateMinutes??Infinity)||a.task.title.localeCompare(b.task.title,'ja'));
-}
 export function calendarPeriod(view,day){
   if(!validDay(day))throw Error('カレンダーの日付が不正です。');
   const d=toUTC(day);
@@ -496,10 +464,9 @@ export function dailyPlanner(current,day,records=[],{today=day,showTasks=true,sh
     const requested=t.aiRequestedAt?localTime(t.aiRequestedAt):null;
     const due=t.due===day;
     const requestedToday=t.assignee==='ai'&&requested?.day===day;
-    const focus=(current.focusDays[day]||[]).includes(t.id);
     const pendingToday=day===today&&t.assignee==='ai'&&['requested','review','revision'].includes(t.aiState)&&t.status!=='done'&&!due;
     const predicted=virtuals.has(t.id);
-    if(!due&&!requestedToday&&!focus&&!pendingToday&&!predicted)continue;
+    if(!due&&!requestedToday&&!pendingToday&&!predicted)continue;
     const time=(due||predicted)&&t.startTime?t.startTime:(requestedToday?requested.time:'');
     const timeType=(due||predicted)&&t.startTime?'予定':requestedToday?'依頼':'未設定';
     lanes[t.assignee].push({kind:'task',id:t.id,title:t.title,status:t.status,priority:t.priority,estimateMinutes:t.estimateMinutes,time,endTime:(due||predicted)?t.endTime:'',timeType,done:t.status==='done',virtual:predicted&&!due,assignee:t.assignee,aiState:predicted&&!due?'not_requested':t.aiState,aiService:t.aiService,aiRequestedAt:predicted&&!due?'':t.aiRequestedAt,aiCheckedAt:predicted&&!due?'':t.aiCheckedAt});
@@ -601,7 +568,7 @@ export function buildJarvisPrompt({type='next_action',project='',task=null,perio
   const targetTask=task&&typeof task==='object'?String(task.title||'').trim():String(task||'').trim();
   const periodText=jarvisPeriodLabel(period,today);
   const extras={
-    today_consult:'2027年のテーマは「定着」。プロ野球観戦メモを最優先に、今日の集中候補を最大3件、理由とともに挙げ、本人の選択を待ってください。',
+    today_consult:'2027年のテーマは「定着」。プロ野球観戦メモを最優先に、本日予定のタスクの進め方を提案してください。',
     next_action:'特に、直近の作業記録と「次回やること」を踏まえて、次に着手すべき具体的な作業を優先度順に提案してください。',
     project_progress:'完了済みタスク・進行中タスク・未着手タスク・累計作業時間と最新の作業記録を整理し、現在の到達点と滞留している作業を明確にしてください。',
     unfinished_check:'未完了タスク、期限超過・日付未定のタスク、途中のまま継続になっている作業記録や引き継ぎ漏れがないか洗い出し、確認すべき項目を優先度順に整理してください。',

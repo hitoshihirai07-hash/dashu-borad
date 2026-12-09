@@ -126,12 +126,12 @@ test('dashboard shows work and life controls together without a switch',()=>{
  const h=harness(),html=h.html();
  assert.doesNotMatch(html,/data-home-panel=/);
  assert.match(html,/class="home-stage-work"/);assert.match(html,/class="home-dashboard-grid home-stage-life">/);
- for(const name of ['よく使うリンク','これからやること','ひとことメモ','今日の習慣','生活ログ','時間の記録'])assert.match(html,new RegExp(name));
+ for(const name of ['よく使うリンク','今日のタスク','ひとことメモ','今日の習慣','生活ログ','時間の記録'])assert.match(html,new RegExp(name));
  assert.match(html,/href="#quick-notes"/);assert.match(html,/href="#records"/);
  assert.match(html,/data-workspace-quick-form/);assert.match(html,/data-workspace-habit/);
  assert.match(html,/data-action="add"/);assert.match(html,/data-life="home-today"/);
  assert.doesNotMatch(html,/今日の3件/);
- assert.ok(html.indexOf('これからやること')<html.indexOf('よく使うリンク'));
+ assert.ok(html.indexOf('今日のタスク')<html.indexOf('よく使うリンク'));
  for(const removed of ['最近のメモ','最近の記録','時間の推移','今日やる3件','今日の予定','期間の集計'])assert.doesNotMatch(html,new RegExp(removed));
 });
 

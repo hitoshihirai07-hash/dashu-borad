@@ -62,22 +62,3 @@ test('undated tasks can be scheduled; existing due history and completion still 
     assert.equal(JSON.parse(h.store.get(WORKSPACE_KEY)).tasks.find(t=>t.id===moveId).due,'2026-11-19');
   }finally{h.close();}
 });
-
-test('morning rules rank local and sheet candidates together without changing tasks',async()=>{
-  const {morningCandidates}=await import('../src/workspace-model.js');
-  const day='2027-01-03';
-  let state=workspaceFresh();
-  for(const [name,date,status] of [
-    ['今日',day,'todo'],['優先',day,'todo'],['超過','2027-01-01','todo'],
-    ['進行','','doing'],['完了',day,'done'],['待機',day,'waiting'],['いつか','','someday'],
-    ['選択済','','todo'],['登録済','','todo']
-  ])state=add(state,name,date,status);
-  state.tasks.find(t=>t.title==='優先').priority='high';
-  state.tasks.find(t=>t.title==='登録済').sourceNotionPage='registered';
-  const before=JSON.stringify(state);
-  const ext=(id,project)=>({id,title:id,project,status:'対応可能'});
-  const rows=morningCandidates(state.tasks,[ext('観戦候補','プロ野球観戦メモ'),ext('registered','その他')],day,
-    [state.tasks.find(t=>t.title==='選択済').id]);
-  assert.deepEqual(rows.map(r=>r.task.title),['優先','超過','進行','今日','観戦候補','登録済']);
-  assert.equal(JSON.stringify(state),before);
-});

@@ -842,7 +842,15 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .work-jarvis-preview summary{cursor:pointer;font-size:12px;color:var(--green);font-weight:600}
 .work-jarvis-text{margin:8px 0 0;padding:10px 12px;background:#f6faf8;border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:12px;line-height:1.6;color:#204538}
 
-.morning-row {display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:3px 0;overflow-wrap:anywhere}
-.morning-row small {color:var(--muted)}
-.action-board-compact details > summary {cursor:pointer;padding:4px 0}
-.action-board-compact h3 {margin:8px 0 2px}
+.home-stage-work > .home-doing {grid-area:auto;min-width:0}
+.home-stage-work .home-doing-list {max-height:24vh;overflow-y:auto}
+.home-stage-work .home-doing-item {display:flex;align-items:center;gap:8px;padding:4px 6px}
+.home-doing-item label {font-size:12px;white-space:nowrap}
+.home-stage-work .home-card-actions {border-top:1px solid var(--line);margin-top:6px}
+@media (min-width:951px) {
+  .home-stage-work {grid-template-rows:auto}
+}
+.home-stage-work .home-doing-project {display:block;max-width:100%}
+@media (min-width:951px) {
+  .home-stage-work .home-doing-list {max-height:clamp(7rem,calc(100dvh - 585px),18rem)}
+}
