@@ -60,7 +60,7 @@ export function createCloudSync({storage,fetcher=globalThis.fetch,download,onApp
     else announce('local','端末内へバックアップを復元しました。');
   }
   const panel=()=>{
-    const message=detail||({ready:'同期済み',dirty:'同期中',loading:'接続中',local:'端末保存のみ',setup:'初回登録待ち',choose:'クラウド読込待ち',conflict:'同期競合',error:'通信エラー'}[status]);
+    const message=detail||({unchecked:'接続・更新を確認してください。',ready:'同期済み',dirty:'同期中',loading:'接続中',local:'端末保存のみ',setup:'初回登録待ち',choose:'クラウド読込待ち',conflict:'同期競合',error:'通信エラー'}[status]);
     const action=(()=>{if(status==='setup')return `<button class="button secondary" data-cloud="backup">全データをバックアップ</button><button class="button primary" data-cloud="start" ${!backed&&nonEmptyCloudData(localData())?'disabled':''}>生活ログを含む全データでクラウド利用開始</button>`;
       if(['choose','conflict'].includes(status))return `<button class="button secondary" data-cloud="backup">端末の全データをバックアップ</button><button class="button primary" data-cloud="remote" ${!backed?'disabled':''}>クラウドの内容を読み込む</button>`;
       if(status==='dirty')return '<button class="button primary" data-cloud="send">生活ログを含む全データをクラウドへ送信</button>';

@@ -37,6 +37,7 @@ test('cloud client preserves local data until explicit initial upload, then safe
  };
  const backups=[],updates=[];
  const c=createCloudSync({storage:local,fetcher,api:'/api/state',loc:{protocol:'https:'},download:(str)=>backups.push(str),onApply(){},onStatus:(s)=>updates.push(s)});
+ assert.match(c.panel(),/手動確認待ち/);assert.deepEqual(updates,[]);
  await c.init();assert.equal(c.status(),'setup');assert.equal(server,null);
  c.backup();await c.act('start');assert.equal(c.status(),'ready');assert.equal(revision,1);assert.equal(backups.length,1);
  const old=local.getItem('toki-records-v1');c.setItem('toki-records-v1',old.replace('記事','記事改定'));
