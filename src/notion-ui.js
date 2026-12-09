@@ -20,9 +20,9 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
  }
  async function sync(resolutions={}){
   if(busy)return;
-  if(cloud.status()!=='ready'){toast('先に「データ共有・同期」でクラウド保存を完了してください。');return;}
   busy=true;message='タスクを照合しています。';render();
   try{
+   await cloud.prepareNotionSync();
    const result=await api('/api/notion/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resolutions})});
    let verified={updated:[],conflicts:[],changed:false};
    if(Object.keys(resolutions).length&&!(result.conflicts||[]).length)verified=await api('/api/notion/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
@@ -166,7 +166,7 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   </section>`;
  }
 
- function syncButton(){return `<button type="button" class="button secondary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button>`;}
+ function syncButton(){return `<button type="button" class="button secondary" title="生活ログを含む端末の変更をクラウドに保存し、タスクをNotionと同期" data-notion-action="sync" ${busy?'disabled':''}>まとめて同期</button>`;}
  function taskControls(){return `${syncButton()}<a class="text-button" href="#notion-backlog">次回タスク候補</a>${conflicts.length?`<a class="text-button" href="#share">要確認 ${conflicts.length}件</a>`:''}<span class="muted" role="status">${esc(message)}</span>`;}
  function settingsPanel(){return `<details class="panel notion-settings" ${conflicts.length?'open':''}><summary>Notionの同期・競合管理（要確認 ${conflicts.length}件）</summary><div class="workspace-actions">${taskControls()}<a href="${taskDB}" target="_blank" rel="noopener noreferrer">Notionで開く</a></div>${changes.length?`<p>反映 ${changes.length}件</p><ul>${changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${conflictPanel()}</details>`;}
  function page(section){
@@ -177,10 +177,10 @@ export function createNotionUI({escapeHTML:esc,render,toast,cloud,workspace}){
   return `<header class="page-heading"><div><h1>${section==='memos'?'Notionメモ':section==='backlog'?'次回タスク候補':'Notion連携'}</h1><p>必要なときに手動で最新情報を取得します。</p></div></header>
    ${section?'':`<div class="notion-tabs"><button type="button" class="button ${tab==='tasks'?'primary':'secondary'}" data-notion-tab="tasks">タスク</button><button type="button" class="button ${tab==='memos'?'primary':'secondary'}" data-notion-tab="memos">メモ</button><button type="button" class="button ${tab==='backlog'?'primary':'secondary'}" data-notion-tab="backlog">次回候補</button></div>`}
    ${tab==='tasks'?`<section class="panel notion-panel"><h2>タスクの双方向同期</h2>
-    <p class="muted">初回は未完了のタスクだけ登録します。以降は「Notionと同期」を押したときだけ変更・完了を相互反映します。削除は必要に応じて確認します。</p>
+    <p class="muted">初回は未完了のタスクだけ登録します。以降は「まとめて同期」を押したときだけ変更・完了を相互反映します。削除は必要に応じて確認します。</p>
     <p>現在の未完了タスク：<strong>${workspace.get().tasks.filter(t=>t.status!=='done').length}件</strong></p>
-    <div class="workspace-actions"><button type="button" class="button primary" data-notion-action="sync" ${busy?'disabled':''}>Notionと同期</button><a class="button secondary" target="_blank" rel="noopener noreferrer" href="${taskDB}">Notionで開く</a></div>
-    <p class="muted">同期の前にデータ共有画面からバックアップを保存してください。通信・更新競合時は上書きしません。</p>
+    <div class="workspace-actions"><button type="button" class="button primary" title="生活ログを含む端末の変更をクラウドに保存し、タスクをNotionと同期" data-notion-action="sync" ${busy?'disabled':''}>まとめて同期</button><a class="button secondary" target="_blank" rel="noopener noreferrer" href="${taskDB}">Notionで開く</a></div>
+    <p class="muted">生活ログを含む端末の変更をクラウドに保存してから、タスクをNotionと同期します。</p>
     <h3>未完了タスク</h3><div class="notion-task-list">
      ${workspace.get().tasks.filter(t=>t.status!=='done').sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,100).map(t=>`<div class="notion-task-row"><div><strong>${esc(t.title)}</strong><small>${esc(t.project||'未分類')} ・ ${esc(t.due||'日付未定')}</small></div>
      <select data-workspace-status="${esc(t.id)}" aria-label="${esc(t.title)}の状態">${[['todo','未着手'],['doing','進行中'],['waiting','待機中'],['someday','いつかやる'],['done','完了']].map(([key,label])=>`<option value="${key}" ${key===t.status?'selected':''}>${label}</option>`).join('')}</select></div>`).join('')||'<p class="muted">未完了タスクはありません。</p>'}</div>

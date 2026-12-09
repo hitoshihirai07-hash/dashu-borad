@@ -76,7 +76,7 @@ test('Notion menu displays only local unfinished tasks and escapes titles',()=>{
  assert.match(html,/確認 &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
  assert.doesNotMatch(html,/完了済み/);
  assert.match(html,/data-workspace-status="a"/);
- assert.match(html,/Notionと同期/);
+ assert.match(html,/まとめて同期/);
 });
 
 test('Notion task sync rejects missing Cloudflare secret instead of writing',async()=>{

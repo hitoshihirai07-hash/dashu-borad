@@ -121,3 +121,30 @@ test('review-only cloud backup retains its week and unauthenticated state reques
  const saved=await stateRequest({request:req('/api/state','GET',cookie),env});
  assert.equal((await saved.json()).payload.sections[key],payload.sections[key]);
 });
+
+test('manual sync batches three local tasks after reload and skips an already saved upload',async()=>{
+ const storage=store(), methods=[];
+ let payload=null, revision=0, workspace=workspaceFresh();
+ const client=()=>createCloudSync({storage,loc:{protocol:'https:'},fetcher:async(url,options)=>{
+   methods.push(options.method);
+   if(options.method==='POST'){
+     const body=JSON.parse(options.body);
+     assert.equal(body.baseRevision,revision);
+     payload=body.payload;
+     revision++;
+   }
+   return Response.json({revision,payload});
+ }});
+ const editor=client();
+ for(const title of ['一件目','二件目','三件目']){
+   workspace=workspaceChange(workspace,'tasks',{title,due:day,project:'',status:'todo',priority:'normal',detail:''},'',uid);
+   editor.setItem('toki-workspace-v1',JSON.stringify(workspace));
+ }
+ const reopened=client();
+ assert.deepEqual(methods,[]);
+ await reopened.prepareNotionSync();
+ assert.deepEqual(methods,['GET','POST']);
+ assert.equal(JSON.parse(payload.sections['toki-workspace-v1']).tasks.length,3);
+ await reopened.prepareNotionSync();
+ assert.deepEqual(methods,['GET','POST']);
+});

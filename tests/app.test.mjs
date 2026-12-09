@@ -124,7 +124,7 @@ test('dashboard shows only today total and the time records page keeps quick-rec
 
 test('dashboard shows work and life controls together without a switch',()=>{
  const h=harness(),html=h.html();
- assert.match(html,/次回タスク候補を確認<\/a><\/div>\s*<button[^>]*data-notion-action="sync"[^>]*>Notionと同期<\/button>/);
+ assert.match(html,/次回タスク候補を確認<\/a><\/div>\s*<button[^>]*data-notion-action="sync"[^>]*>まとめて同期<\/button>/);
  assert.doesNotMatch(html,/data-home-panel=/);
  assert.match(html,/class="home-stage-work"/);assert.match(html,/class="home-dashboard-grid home-stage-life">/);
  for(const name of ['よく使うリンク','今日のタスク','ひとことメモ','今日の習慣','生活ログ','時間の記録'])assert.match(html,new RegExp(name));
@@ -184,7 +184,7 @@ test('home life-log button opens today, then shows a completed notice without du
  assert.equal(h.readLife().records.length,1);
 });
 
-test('record group and scoped Notion routes remain accessible',()=>{const h=harness();h.nav('#journal');for(const route of ['diary','records','life-log','habits','quick-notes','notion-memos'])assert.match(h.html(),new RegExp('href="#'+route+'"'));h.nav('#diary');assert.match(h.html(),/<h1>日記<\/h1>/);h.nav('#tasks');assert.match(h.html(),/Notionと同期/);assert.match(h.html(),/href="#notion-backlog"/);h.nav('#notion-memos');assert.match(h.html(),/Notionメモ/);h.nav('#notion-backlog');assert.match(h.html(),/次回タスク候補/);h.nav('#share');assert.match(h.html(),/Notionの同期・競合管理/);});
+test('record group and scoped Notion routes remain accessible',()=>{const h=harness();h.nav('#journal');for(const route of ['diary','records','life-log','habits','quick-notes','notion-memos'])assert.match(h.html(),new RegExp('href="#'+route+'"'));h.nav('#diary');assert.match(h.html(),/<h1>日記<\/h1>/);h.nav('#tasks');assert.match(h.html(),/まとめて同期/);assert.match(h.html(),/href="#notion-backlog"/);h.nav('#notion-memos');assert.match(h.html(),/Notionメモ/);h.nav('#notion-backlog');assert.match(h.html(),/次回タスク候補/);h.nav('#share');assert.match(h.html(),/Notionの同期・競合管理/);});
 
 test('weekly table joins independent dates and uses only registered personal minutes',async()=>{
  const h=harness();

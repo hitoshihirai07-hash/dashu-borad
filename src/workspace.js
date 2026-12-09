@@ -391,7 +391,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         </div>`;
       });
       return `<section class="panel home-card home-doing" aria-label="今日のタスク">
-        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><a class="text-button" href="#tasks">タスク管理</a></div>
+        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><button type="button" class="button primary" data-workspace-new-dated-task="today">＋ 今日のタスク</button><a class="text-button" href="#tasks">タスク管理</a></div>
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
         <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
@@ -716,7 +716,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       if(button.dataset.workspaceNewReview!==undefined){openReview(button.dataset.workspaceNewReview,button.dataset.taskId||'');return true;}
       if(button.dataset.workspaceEventStatus){save(workspaceSetEventStatus(value,button.dataset.workspaceEventStatus,button.dataset.status,uid));toast(button.dataset.status==='done'?'予定を完了にしました。':'予定に戻しました。');return true;}
       if(button.dataset.workspaceNewEvent){calendarDate=button.dataset.workspaceNewEvent;open('events','',{date:calendarDate});return true;}
-      if(button.dataset.workspaceNewDatedTask){open('tasks','',{due:button.dataset.workspaceNewDatedTask});return true;}
+      if(button.dataset.workspaceNewDatedTask){open('tasks','',{due:button.dataset.workspaceNewDatedTask==='today'?localDate():button.dataset.workspaceNewDatedTask});return true;}
       if(button.dataset.workspaceNewAiTask){open('tasks','',{due:button.dataset.workspaceNewAiTask,assignee:'ai',aiState:'not_requested'});return true;}
       if(button.dataset.workspaceOpenPlanner){calendarDate=button.dataset.workspaceOpenPlanner;calendarView='day';location.hash='#calendar';render();return true;}
       if(button.dataset.workspaceCalendarDay){calendarDate=button.dataset.workspaceCalendarDay;render();return true;}
@@ -929,7 +929,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       if(formType==='projects')selectedProject=payload.title;
       if(formType==='events')calendarDate=payload.date;
       const completedFromEdit=formType==='tasks'&&formId&&payload.status==='done'?value.tasks.find(t=>t.id===formId&&t.status!=='done'):null;
-      save(next);pendingQuickNoteId='';document.querySelector('#workspace-dialog').close();toast('保存しました。');if(completedFromEdit)onTaskCompleted?.({taskId:completedFromEdit.id,project:completedFromEdit.project,title:completedFromEdit.title});
+      save(next);pendingQuickNoteId='';document.querySelector('#workspace-dialog').close();toast(formType==='tasks'?'端末に保存しました。':'保存しました。');if(completedFromEdit)onTaskCompleted?.({taskId:completedFromEdit.id,project:completedFromEdit.project,title:completedFromEdit.title});
     }catch(e){document.querySelector('#workspace-form-error').textContent=e.message;}
   });
   // Preserve manually opened date groups when a task is selected or edited.
