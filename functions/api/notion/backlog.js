@@ -29,6 +29,40 @@ async function parseGasResponse(res,fallbackError){
  return data;
 }
 
+// Goal-only diagnostics: never return upstream text, URLs, credentials or stack traces.
+class GoalLinkError extends Error{
+ constructor(code,message){super(message);this.code=code;}
+}
+function goalRejected(reason){
+ const value=typeof reason==='string'?reason:'';
+ if(value==='認証に失敗しました。')return new GoalLinkError('GAS_AUTH','GASの認証が拒否されました。API_SECRETとSHEETS_BACKLOG_SECRETの一致を確認してください。');
+ if(value==='未対応の操作です。')return new GoalLinkError('GAS_ACTION','GASが目標連携の操作に未対応です。doPostの目標連携分岐と既存デプロイのバージョンを確認してください。');
+ if(/handleGoals_ is not defined|handleGoals_ is not a function/.test(value))return new GoalLinkError('GAS_HANDLER','GASの目標連携関数handleGoals_が見つかりません。Goals.gsの追加とデプロイを確認してください。');
+ if(/Cannot read properties of null.*(?:getSheetByName|getId)|Cannot call SpreadsheetApp\.getActiveSpreadsheet/.test(value))return new GoalLinkError('GAS_SPREADSHEET','GASが対象スプレッドシートを開けません。WebアプリでopenByIdを使用しているか確認してください。');
+ if(value==='対象シートを確認してください。')return new GoalLinkError('GAS_SHEET','GASが対象のGoal・目標管理シートを特定できません。接続先のスプレッドシートIDとシートIDを確認してください。');
+ if(value==='Goal・目標管理のA1〜G1を確認してください。')return new GoalLinkError('GAS_HEADER','GASがGoal・目標管理の見出し不一致を検出しました。A1～G1を確認してください。');
+ if(/permission|not authorized|access denied|権限|承認/i.test(value))return new GoalLinkError('GAS_PERMISSION','GASで権限エラーが発生しました。実行ユーザーとスプレッドシートへのアクセス権限を確認してください。');
+ if(/lock timeout|LockService|ロック/i.test(value))return new GoalLinkError('GAS_LOCK','GASのロック取得に失敗しました。少し時間をおいて再取得してください。');
+ if(value.startsWith('シートが変更')||value==='対象行を再取得してください。'||value==='追加位置が変更されました。再取得してください。')return new GoalLinkError('GAS_STALE','シートが変更されました。再取得してください。');
+ if(value==='プロジェクトID・名称が不正または重複しています。'||value==='追加内容を確認してください。')return new GoalLinkError('GAS_ROW','GASが同期対象のID・名称・追加内容の不正または重複を検出しました。');
+ return new GoalLinkError('GAS_REJECTED','GASが処理を拒否しましたが、既知のエラーに該当しません。Apps Scriptの「実行数」で該当する実行を確認してください。');
+}
+async function parseGoalResponse(response){
+ if(!response.ok)throw new GoalLinkError('GAS_HTTP','GASからHTTP '+response.status+' が返されました。デプロイURL・アクセス設定・GASの実行履歴を確認してください。');
+ const raw=await response.text();
+ let data;
+ try{data=JSON.parse(raw);}catch{
+  throw new GoalLinkError('GAS_NON_JSON','GASがJSON以外の応答を返しました。デプロイURL・ウェブアプリのアクセス設定・実行履歴を確認してください。');
+ }
+ if(data?.ok===false)throw goalRejected(data.error);
+ if(data?.ok!==true||typeof data.version!=='string'||!data.version||!Array.isArray(data.rows)||
+    data.rows.some(r=>!r||!Number.isInteger(r.row)||r.row<2||typeof r.invalid!=='boolean'||
+      ![r.id,r.name,r.goal,r.done,r.status].every(v=>typeof v==='string'))){
+  throw new GoalLinkError('GAS_RESPONSE','GASの目標連携応答が不正です。goalRead・goalSyncが正しい形式を返すバージョンか確認してください。');
+ }
+ return data;
+}
+
 export async function onRequest({request,env}){
  if(!['GET','POST'].includes(request.method))return json({error:'GET・POSTのみ対応しています。'},405);
  if(request.method==='POST'&&request.headers.get('Origin')!==new URL(request.url).origin){
@@ -58,15 +92,13 @@ export async function onRequest({request,env}){
    }
    try{
     const response=await fetch(gasUrl,{method:'POST',headers:{'Content-Type':'application/json'},redirect:'follow',body:JSON.stringify(payload)});
-    const data=await parseGasResponse(response,'目標を取得できませんでした。');
-    if(data.ok!==true||typeof data.version!=='string'||!data.version||!Array.isArray(data.rows)||
-       data.rows.some(r=>!r||!Number.isInteger(r.row)||r.row<2||typeof r.invalid!=='boolean'||
-         ![r.id,r.name,r.goal,r.done,r.status].every(v=>typeof v==='string')))throw Error('GASの応答を確認してください。');
+    const data=await parseGoalResponse(response);
     return json({version:data.version,rows:data.rows.map(({id,name,goal,done,status,row,invalid})=>({id,name,goal,done,status,row,invalid}))});
    }catch(e){
-    const reason=String(e.message);
-    return json({error:reason.startsWith('シートが変更')?'シートが変更されました。再取得してください。':
-     '目標の連携に失敗しました。GASの更新・接続設定・シートの見出しを確認し、再取得してください。'},502);
+    const failure=e instanceof GoalLinkError?e:new GoalLinkError('GAS_NETWORK','GASとの通信または応答の読み取りに失敗しました。接続先と実行履歴を確認してください。');
+    const stage=body.action==='goalRead'?'目標取得':'目標書き込み';
+    const suffix=body.action==='goalSync'?' 書き込みが一部反映された可能性があります。シートを確認してから再取得してください。':'';
+    return json({error:stage+' ['+failure.code+'] '+failure.message+suffix,code:failure.code,stage:body.action},502);
    }
   }
   const id=typeof body?.id==='string'?body.id.trim():'';
