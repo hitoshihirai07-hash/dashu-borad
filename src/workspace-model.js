@@ -487,8 +487,51 @@ export function workspaceTaskProgress(task){
 export function workspaceTemplatePayload(template){
   return {title:template.title,project:template.project,detail:template.detail,priority:template.priority,estimateMinutes:template.estimateMinutes??null,steps:(template.steps||[]).map(s=>({text:s.text,done:false}))};
 }
+function dayEstimateTasks(tasks,day){
+  return tasks.filter(t=>t.due===day&&!t.skipped&&!['waiting','someday'].includes(t.status));
+}
+
+// Forecast today's confirmed workload, independent of calendar visibility filters.
+// AI estimates also represent the owner's work. Neither a time slot nor AI latency is a log.
+export function dailyWorkForecast(current,records,day,nowMinutes,timer=null){
+  const selected=dayEstimateTasks(current.tasks,day);
+  const spent=new Map();
+  for(const r of records){
+    if(r.deleted||r.date!==day||!r.taskId||!Number.isFinite(r.minutes)||r.minutes<=0)continue;
+    spent.set(r.taskId,(spent.get(r.taskId)||0)+r.minutes);
+  }
+  let estimated=0,remaining=0,missing=0,exhausted=0,timed=0;
+  for(const task of selected){
+    estimated+=task.estimateMinutes??0;
+    if(task.status==='done')continue;
+    if(task.estimateMinutes==null){missing++;continue;}
+    const live=timer?.taskId===task.id&&timer.startedDate===day?timer.minutes:0;
+    timed+=live;
+    const left=task.estimateMinutes-(spent.get(task.id)||0)-live;
+    if(left>0)remaining+=left;
+    else exhausted++;
+  }
+
+  const minutes=clock=>Number(clock.slice(0,2))*60+Number(clock.slice(3));
+  const appointments=current.events.filter(e=>e.date===day&&!e.allDay&&e.time&&e.status!=='done')
+    .sort((a,b)=>a.time.localeCompare(b.time));
+  const nextEvent=appointments.find(e=>minutes(e.time)>=nowMinutes)??null;
+  // Move a cursor past each occupied interval. A later overlap only adds its uncovered tail.
+  let cursor=nowMinutes,work=remaining,blocked=0;
+  for(const event of appointments){
+    if(!work||!event.endTime)continue;
+    const start=minutes(event.time),end=minutes(event.endTime);
+    if(end<=cursor)continue;
+    if(start>=cursor+work)break;
+    work-=Math.max(0,start-cursor);
+    blocked+=end-Math.max(start,cursor);
+    cursor=end;
+  }
+  return {estimated,remaining,missing,exhausted,timed,blocked,nextEvent,finish:remaining?cursor+work:null};
+}
+
 export function workspaceEstimateSummary(tasks,records,day){
-  const selected=tasks.filter(t=>t.due===day&&!t.skipped&&!['waiting','someday'].includes(t.status));
+  const selected=dayEstimateTasks(tasks,day);
   const ids=new Set(selected.map(t=>t.id));
   return {count:selected.length,estimatedCount:selected.filter(t=>t.estimateMinutes!=null).length,
     estimated:selected.reduce((sum,t)=>sum+(t.estimateMinutes??0),0),

@@ -109,7 +109,7 @@ function discardWorkTimer(){
   if(typeof confirm==='function'&&!confirm('計測中の作業時間を破棄しますか？タスク自体は削除されません。'))return;
   saveWorkTimer(null);pendingTimerFinish=false;render();toast('計測を破棄しました。');
 }
-const workTimerApi={get:()=>workTimerState,start:startWorkTimer,pause:pauseWorkTimer,resume:resumeWorkTimer,finish:finishWorkTimer,discard:discardWorkTimer};
+const workTimerApi={get:()=>workTimerState,elapsedMs:now=>elapsedTimerMs(workTimerState,now),start:startWorkTimer,pause:pauseWorkTimer,resume:resumeWorkTimer,finish:finishWorkTimer,discard:discardWorkTimer};
 function updateRecordAiHint(){
   const f=$('#record-form'),id=f?.elements?.taskId?.value,task=workspace.get().tasks.find(t=>t.id===id),hint=$('#record-ai-note');
   if(hint)hint.hidden=task?.assignee!=='ai';
@@ -137,6 +137,13 @@ const syncedStorage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=
 const lifeLog=createLifeLog({storage:syncedStorage,render,toast,download,icon,escapeHTML,getTimeRecords:()=>data.records});
 const workspace=createWorkspace({storage:syncedStorage,render,toast,download,icon,escapeHTML,getTimeRecords:()=>data.records,uid,localDate,startRecord:options=>openRecord('',options),onTaskCompleted:promptCompletedTask,workTimer:workTimerApi});
 workTimerState=loadWorkTimer();
+// Update only the forecast so an open planner card or form keeps its focus.
+function refreshPlannerClock(){
+  if(appUnlocked&&view==='calendar'&&!document.hidden)workspace.refreshForecast();
+}
+if(typeof setInterval==='function')setInterval(refreshPlannerClock,30000);
+document.addEventListener('visibilitychange',refreshPlannerClock);
+
 function promptCompletedTask({taskId,title}){
   const dialog=$('#task-completion-dialog');if(!dialog)return;
   pendingCompletionTimer=null;

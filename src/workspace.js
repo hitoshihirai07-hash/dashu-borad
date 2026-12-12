@@ -1,5 +1,5 @@
 import {showGoalSheet} from './goal-sheet.js';
-import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
+import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,dailyWorkForecast,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
 
 export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
   let value=workspaceFresh(),error='',filter='',search='',taskView='pending',quickSearch='',quickEditId='',pendingQuickNoteId='',formType='tasks',formId='';
@@ -413,6 +413,39 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     <section class="panel work-today-events"><div class="panel-heading"><h2>今日の予定</h2><a class="text-button" href="#calendar">カレンダーを見る</a></div>${personal.length?personal.map(e=>`<div class="work-event-row ${e.status==='done'?'is-done':''}"><span class="work-type-dot event"></span><strong>${esc(e.title)}</strong><small>${e.status==='done'?'完了':e.allDay?'終日':esc(e.time||'時刻なし')}</small><button type="button" class="button secondary" data-workspace-event-status="${esc(e.id)}" data-status="${e.status==='done'?'todo':'done'}">${e.status==='done'?'戻す':'完了'}</button></div>`).join(''):'<p class="muted">今日の個人予定はありません。</p>'}<button type="button" class="button secondary" data-workspace-new-event="${today}">＋予定を追加</button></section>
     <section class="panel workspace-home"><div class="panel-heading"><h2>期限・進行中のタスク</h2><a class="text-button" href="#tasks">タスク一覧へ</a></div><div class="workspace-home-stats"><span>今日 ${b.today.length}件</span><span>期限切れ ${b.overdue.length}件</span><span>進行中 ${value.tasks.filter(x=>x.status==='doing').length}件</span></div>${overdueNotice(b.overdue,true)}${b.review.length?`<div class="work-review-reminder"><strong>確認目安が来た待機タスク ${b.review.length}件</strong><p>情報が出たか確認して、作業できるようになったら「未着手」に戻してください。</p>${taskList(b.review.slice(0,3))}<a href="#tasks" class="text-button">待機タスクを確認する</a></div>`:''}${focus.length?taskList(focus):'<p class="muted">今日のタスクはありません。やることを追加できます。</p>'}<div class="workspace-actions"><button type="button" class="button primary" data-workspace-new="tasks">${icon('plus')}タスクを追加</button><a class="button secondary" href="#projects">プロジェクトを開く</a></div></section>`;
   }
+  function forecastHTML(day,now=new Date()){
+    if(day!==localDate())return '';
+    const state=workTimer?.get?.();
+    const timer=state?{taskId:state.taskId,startedDate:state.startedDate,
+      minutes:Math.floor((workTimer.elapsedMs?.(now.getTime())??0)/60000)}:null;
+    const f=dailyWorkForecast(value,getTimeRecords(),day,now.getHours()*60+now.getMinutes(),timer);
+    const duration=m=>m<60?m+'分':timeText(m);
+    const finishTime=m=>{
+      const days=Math.floor(m/1440);
+      const prefix=days===0?'':days===1?'翌日 ':days+'日後 ';
+      return prefix+[Math.floor(m/60)%24,m%60].map(x=>String(x).padStart(2,'0')).join(':');
+    };
+    const excluded=[];
+    if(f.missing)excluded.push(`見積もり未設定 ${f.missing}件`);
+    if(f.exhausted)excluded.push(`見積もり時間を使い切った未完了タスク ${f.exhausted}件`);
+    const notes=[];
+    if(f.timed)notes.push(`計測分 ${duration(f.timed)}を反映`);
+    if(f.blocked)notes.push(`予定・休憩 ${duration(f.blocked)}を加算`);
+    if(excluded.length)notes.push(`${excluded.join('、')}は予測外です。`);
+    const remaining=f.remaining===0&&excluded.length?'未算出':duration(f.remaining);
+    const finish=f.finish===null?'—':finishTime(f.finish);
+    const next=calendarFlags.events&&f.nextEvent;
+    return `<strong>残り作業 ${remaining}</strong><strong>終了予測 ${finish}</strong><span>今日の見積もり ${duration(f.estimated)}</span>`+
+      (next?`<span>次の予定 ${esc(next.time)} ${esc(next.title)}</span>`:'')+
+      (notes.length?`<span class="work-forecast-note">${notes.join(' ・ ')}</span>`:'');
+  }
+  function refreshForecast(){
+    if(calendarView!=='day')return;
+    const box=document.querySelector('#work-day-forecast');
+    if(!box)return;
+    const html=forecastHTML(calendarDate);
+    if(box.innerHTML!==html)box.innerHTML=html;
+  }
   function dailyPlannerHTML(day){
     const today=localDate(),timer=workTimer?.get?.();
     const plan=dailyPlanner(value,day,getTimeRecords(),{today,showTasks:calendarFlags.tasks,showEvents:calendarFlags.events});
@@ -491,7 +524,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       ).join('');
     };
     const hasUntimed=lanes.some(([lane])=>untimed[lane].length);
-    return `<div class="work-day-planner"><div class="work-day-summary"><span><strong>自分の作業記録：${esc(timeText(plan.selfMinutes))}</strong>（入力済みの合計）</span><span>AIタスク：${plan.lanes.ai.length}件</span><span>予定：${plan.lanes.events.length}件</span>${calendarFlags.habits&&day<=localDate()?`<span>習慣：${(value.habits[day]||[]).length}/${HABITS.length}件</span>`:''}</div><p class="muted">予定時間と実際の記録時間は別です。AIの依頼中・確認待ちの経過時間は作業時間に含めません。AI状況は手動で更新します。</p>
+    return `<div class="work-day-planner"><div class="work-day-summary"><span id="work-day-forecast">${forecastHTML(day)}</span><span><strong>自分の作業記録：${esc(timeText(plan.selfMinutes))}</strong>（入力済みの合計）</span><span>AIタスク：${plan.lanes.ai.length}件</span><span>予定：${plan.lanes.events.length}件</span>${calendarFlags.habits&&day<=localDate()?`<span>習慣：${(value.habits[day]||[]).length}/${HABITS.length}件</span>`:''}</div><p class="muted">${day===today?'今から作業を始め、時間帯が決まった予定や休憩を挟む想定です。':'予定時間と実際の記録時間は別です。'}AIの待ち時間は含めません。AI状況は手動で更新します。</p>
       <div class="work-planner-grid" aria-label="${esc(day)}の1日手帳" style="--minutes:${gridMinutes}">
         <div class="work-planner-heading">時刻</div>${lanes.map(([,label])=>`<div class="work-planner-heading">${label}</div>`).join('')}
         <div class="work-planner-ruler">${hours.map(hour=>`<time>${String(hour).padStart(2,'0')}:00</time>`).join('')}</div>
@@ -1141,5 +1174,5 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   function updateDiaryLog(id,body){save(workspaceChange(value,'diaryLogs',{body},id,uid));}
   function deleteDiaryLog(id){save(workspaceDelete(value,'diaryLogs',id));}
   function toggleHabit(day,habitId){save(workspaceToggleHabit(value,day,habitId));}
-  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,addDiaryLog,updateDiaryLog,deleteDiaryLog,toggleHabit,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,prompts,templates,click,change,input};
+  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,addDiaryLog,updateDiaryLog,deleteDiaryLog,toggleHabit,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,refreshForecast,prompts,templates,click,change,input};
 }

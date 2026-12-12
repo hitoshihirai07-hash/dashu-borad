@@ -168,3 +168,26 @@ test('calendar day tab and AI state picker work without changing existing task s
     assert.match(created.aiRequestedAt,/T/);
   });
 });
+
+test('today’s forecast refreshes the summary without re-rendering cards, and reserves hidden breaks',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-08T23:10:00').getTime()});
+  const day='2026-11-08';
+  let w=add(workspaceFresh(),'tasks',{title:'執筆',due:day,status:'todo',priority:'normal',estimateMinutes:45});
+  w=add(w,'events',{title:'休憩 <A>',date:day,time:'23:20',endTime:'23:45'});
+  const original=JSON.stringify(w);
+  withPlanner(w,ui=>{
+    const html=ui.calendar();
+    assert.match(html,/終了予測 翌日 00:20/);
+    assert.match(html,/次の予定 23:20 休憩 &lt;A&gt;/);
+    ui.change({dataset:{workspaceCalendarFilter:'events'},checked:false});
+    assert.doesNotMatch(ui.calendar(),/休憩 &lt;A&gt;/);
+    assert.match(ui.calendar(),/終了予測 翌日 00:20/);
+    const box={innerHTML:''};
+    document.querySelector=selector=>selector==='#work-day-forecast'?box:null;
+    t.mock.timers.tick(60000);
+    ui.refreshForecast();
+    assert.match(box.innerHTML,/終了予測 翌日 00:21/);
+    assert.doesNotMatch(box.innerHTML,/work-planner-card/);
+    assert.equal(JSON.stringify(ui.get()),original);
+  });
+});

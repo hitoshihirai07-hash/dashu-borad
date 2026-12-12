@@ -486,6 +486,10 @@
 .work-day-planner{display:grid;gap:14px}
 .work-day-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .work-day-summary>span{background:#f1f8f3;border:1px solid #d9e8dd;border-radius:9px;padding:9px 12px;color:#315f46;font-size:12px}
+#work-day-forecast{display:flex;flex:1 1 100%;min-width:0;gap:6px 18px;flex-wrap:wrap;align-items:baseline;overflow-wrap:anywhere}
+#work-day-forecast:empty{display:none}
+#work-day-forecast strong{font-size:14px;font-variant-numeric:tabular-nums}
+.work-forecast-note{flex-basis:100%;line-height:1.6}
 .work-day-planner>.muted{font-size:12px;line-height:1.7;margin:0}
 .work-planner-grid{display:grid;grid-template-columns:clamp(38px,6vw,64px) repeat(2,minmax(0,1fr));border:1px solid #ccdcd0;border-radius:8px;min-width:0}
 .work-planner-heading,.work-planner-undated-label{padding:6px 2px;background:#edf5ee;color:#335843;text-align:center;font-size:12px;font-weight:700}

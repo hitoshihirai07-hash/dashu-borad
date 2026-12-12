@@ -303,3 +303,25 @@ test('手帳は予定や別日のタスクを計測せず、AI依頼の状況と
   assert.equal(h.readRecords().records[0].taskId,'ai');
   assert.match(h.html(),/自分の作業記録：0時間5分/);
 });
+
+test('1日手帳は一時停止中の実働分だけを引き、破棄と保存のどちらでも二重に引かない',()=>{
+  const today=localDate();
+  const ws=workspaceChange(workspaceFresh(),'tasks',{title:'原稿',due:today,status:'doing',priority:'normal',estimateMinutes:60},'',()=>'article');
+  const timer={taskId:'article',startedDate:today,startTime:'08:00',paused:true,accumulatedMs:15*60000,resumedAt:null};
+  const h=createAppHarness({[WORKSPACE_KEY]:JSON.stringify(ws),'toki-active-work-v1':JSON.stringify(timer)});
+  h.nav('#calendar');
+  assert.match(h.html(),/残り作業 45分/);
+  assert.match(h.html(),/計測分 15分を反映/);
+  assert.match(h.html(),/自分の作業記録：0時間<\/strong>/);
+  h.click({workTimer:'discard'});
+  assert.match(h.html(),/残り作業 1時間/);
+  h.click({workspaceWorkStart:'article'});
+  h.click({workspaceWorkFinish:'article'});
+  h.makeEl('rec-minutes').value='25';
+  h.submitRecord();
+  assert.match(h.html(),/残り作業 35分/);
+  assert.match(h.html(),/自分の作業記録：0時間25分/);
+  assert.doesNotMatch(h.html(),/計測分 .*を反映/);
+  h.click({workspaceCalendarShift:'1'});
+  assert.doesNotMatch(h.html(),/残り作業|終了予測/);
+});
