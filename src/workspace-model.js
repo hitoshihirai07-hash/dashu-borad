@@ -562,7 +562,7 @@ export function jarvisPeriodLabel(period,today=''){
 }
 
 // プロジェクト・タスク・期間を反映したジャビス用プロンプトを生成する（外部送信はしない）
-export function buildJarvisPrompt({type='next_action',project='',task=null,period='',today=''}={}){
+export function buildJarvisPrompt({projects=[],type='next_action',project='',task=null,period='',today=''}={}){
   const spec=JARVIS_PROMPT_TYPES.find(item=>item.id===type)||JARVIS_PROMPT_TYPES[0];
   const targetProject=String(project||task?.project||'').trim();
   const targetTask=task&&typeof task==='object'?String(task.title||'').trim():String(task||'').trim();
@@ -578,6 +578,9 @@ export function buildJarvisPrompt({type='next_action',project='',task=null,perio
   };
   const header=[`【依頼内容】${spec.label}`];
   if(targetProject)header.push(`【対象プロジェクト】${targetProject}`);
+  const current=projects.find(p=>p.title===targetProject);
+  if(current?.goal)header.push('【目標】'+current.goal);
+  if(current?.doneCriteria)header.push('【完了条件】'+current.doneCriteria);
   if(targetTask)header.push(`【対象タスク】${targetTask}`);
   if(periodText)header.push(`【対象期間】${periodText}`);
   return [

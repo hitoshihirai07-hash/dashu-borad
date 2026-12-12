@@ -1,3 +1,4 @@
+import {showGoalSheet} from './goal-sheet.js';
 import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
 
 export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
@@ -117,7 +118,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   }
   function jarvisPromptPanel({project='',task=null}={}){
     const periods=[['all','指定なし'],['today','今日'],['last7','直近7日間'],['this_month','今月']];
-    const preview=buildJarvisPrompt({type:jarvisType,project,task,period:jarvisPeriod,today:localDate()});
+    const preview=buildJarvisPrompt({projects:value.projects,type:jarvisType,project,task,period:jarvisPeriod,today:localDate()});
     return `<section class="work-detail-section work-jarvis-section" aria-label="ジャビス用プロンプト">
       <div class="work-section-head"><h3>ジャビス用プロンプト</h3><small>コピーしてChatGPT Dotsへ貼り付け</small></div>
       <div class="work-copy-controls">
@@ -281,6 +282,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     const history=()=>`<section class="panel">${reviewHistory(selectedProject)}<h3>最近の作業記録</h3><button class="text-button" data-workspace-record-project="${esc(selectedProject)}">時間を記録</button>${recordHistory(timeEntries(selectedProject))}${group('完了済みの履歴',done)}</section>`;
     const content=projectTab==='resources'?detailProject(selectedProject):projectTab==='history'?history():`<section class="panel work-project-tasks">${work||'<p>未完了タスクはありません。</p>'}</section>`;
     return `<div class="project-page"><header class="compact-controls"><h1>プロジェクト</h1><select id="project-switch" aria-label="プロジェクトを選択">${projectNames.map(n=>`<option ${n===selectedProject?'selected':''}>${esc(n)}</option>`).join('')}</select>
+      <button type="button" class="text-button" data-goal-sheet="1">目標連携</button>
       ${selectedProject?`<button class="button primary" data-quick-task="project" data-workspace-new-task="${esc(selectedProject)}">＋タスク</button>`:''}</header>
       ${error?`<p class="notice" role="alert">${esc(error)}</p>`:''}
       <div class="work-project-layout project-columns"><nav class="panel work-project-nav ${projectSettingsOpen?'settings-open':''}" aria-label="プロジェクト一覧"><h2>プロジェクト一覧</h2>${projectNames.map(n=>`<button type="button" class="work-project-choice ${selectedProject===n?'selected':''}" data-workspace-select-project="${esc(n)}" aria-pressed="${selectedProject===n}"><span>${esc(n)}</span><small>${projectStats.get(n).total?projectStats.get(n).percent+'%':'—'}</small></button>`).join('')||'<p class="muted">表示中のプロジェクトはありません。</p>'}
@@ -741,6 +743,15 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   }
   function click(button){
     try{
+      if(button.dataset.goalSheet){
+        if(error)throw Error(error);
+        showGoalSheet({get:()=>value,names:allNames,save,storage,key:WORKSPACE_KEY,esc,
+          isCurrent:()=>{
+            const raw=storage.getItem(WORKSPACE_KEY);
+            return !error&&savedSnapshot===JSON.stringify(raw?workspaceValidate(JSON.parse(raw)):workspaceFresh());
+          }});
+        return true;
+      }
       if(button.dataset.quickTask){
         const source=button.dataset.quickTask;
         quickTask(source,source==='project'?button.dataset.workspaceNewTask:source==='tasks'?filter:'');
@@ -841,7 +852,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         const type=container?.querySelector?.('[data-jarvis-type]')?.value||jarvisType;
         const period=container?.querySelector?.('[data-jarvis-period]')?.value||jarvisPeriod;
         const task=button.dataset.taskId?visibleTask(button.dataset.taskId):null;
-        copyText(buildJarvisPrompt({type,project:button.dataset.workspaceJarvisCopy,task,period,today:localDate()}));
+        copyText(buildJarvisPrompt({projects:value.projects,type,project:button.dataset.workspaceJarvisCopy,task,period,today:localDate()}));
         return true;
       }
       if(button.dataset.workspaceCopyContext!==undefined){

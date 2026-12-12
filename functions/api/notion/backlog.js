@@ -47,6 +47,28 @@ export async function onRequest({request,env}){
  if(request.method==='POST'){
   let body;
   try{body=await request.json();}catch{return json({error:'更新内容の形式が不正です。'},400);}
+  if(body?.action==='goalRead'||body?.action==='goalSync'){
+   const payload={action:body.action,secret};
+   if(body.action==='goalSync'){
+    if(typeof body.version!=='string'||!body.version||!Array.isArray(body.changes)||!body.changes.length||
+       body.changes.some(c=>!c||typeof c.id!=='string'||typeof c.name!=='string'||!Number.isInteger(c.row)))
+      return json({error:'目標の同期内容を確認してください。'},400);
+    payload.version=body.version;
+    payload.changes=body.changes.map(({id,name,row,goal,done,oldName})=>row?{id,name,row,oldName}:{id,name,row,goal,done});
+   }
+   try{
+    const response=await fetch(gasUrl,{method:'POST',headers:{'Content-Type':'application/json'},redirect:'follow',body:JSON.stringify(payload)});
+    const data=await parseGasResponse(response,'目標を取得できませんでした。');
+    if(data.ok!==true||typeof data.version!=='string'||!data.version||!Array.isArray(data.rows)||
+       data.rows.some(r=>!r||!Number.isInteger(r.row)||r.row<2||typeof r.invalid!=='boolean'||
+         ![r.id,r.name,r.goal,r.done,r.status].every(v=>typeof v==='string')))throw Error('GASの応答を確認してください。');
+    return json({version:data.version,rows:data.rows.map(({id,name,goal,done,status,row,invalid})=>({id,name,goal,done,status,row,invalid}))});
+   }catch(e){
+    const reason=String(e.message);
+    return json({error:reason.startsWith('シートが変更')?'シートが変更されました。再取得してください。':
+     '目標の連携に失敗しました。GASの更新・接続設定・シートの見出しを確認し、再取得してください。'},502);
+   }
+  }
   const id=typeof body?.id==='string'?body.id.trim():'';
   const day=typeof body?.day==='string'?body.day.trim():'';
   if(!validId(id))return json({error:'候補IDが不正です。'},400);
