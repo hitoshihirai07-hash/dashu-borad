@@ -487,15 +487,22 @@
 .work-day-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .work-day-summary>span{background:#f1f8f3;border:1px solid #d9e8dd;border-radius:9px;padding:9px 12px;color:#315f46;font-size:12px}
 .work-day-planner>.muted{font-size:12px;line-height:1.7;margin:0}
-.work-planner-grid{display:grid;grid-template-columns:clamp(38px,6vw,64px) repeat(3,minmax(0,1fr));border:1px solid #ccdcd0;border-radius:8px;min-width:0}
+.work-planner-grid{display:grid;grid-template-columns:clamp(38px,6vw,64px) repeat(2,minmax(0,1fr));border:1px solid #ccdcd0;border-radius:8px;min-width:0}
 .work-planner-heading,.work-planner-undated-label{padding:6px 2px;background:#edf5ee;color:#335843;text-align:center;font-size:12px;font-weight:700}
 .work-planner-heading{position:sticky;top:0;z-index:1;border-bottom:1px solid #c5d6c9}
 .work-planner-ruler,.work-planner-lane{height:calc(var(--minutes)*1px);background:repeating-linear-gradient(to bottom,#d1dfd5 0 1px,transparent 1px 30px,#edf2ee 30px 31px,transparent 31px 60px)}
 .work-planner-ruler time{display:block;height:60px;text-align:center;color:#4b6353;font:600 11px/20px system-ui;font-variant-numeric:tabular-nums}
 .work-planner-lane,.work-planner-undated{min-width:0;border-left:1px solid #d6e3d9;--ink:#28583e;--tint:#dff0e4}
-.work-planner-grid [data-lane="events"]{--ink:#765221;--tint:#f9edce}
+.work-planner-grid [data-kind="event"]{--ink:#765221;--tint:#f9edce}
 .work-planner-grid [data-lane="ai"]{--ink:#295e80;--tint:#e0eef8}
 .work-planner-lane{overflow-x:auto;overflow-y:hidden}
+.work-planner-lane[data-lane="self"]{position:relative}
+.work-planner-lane[data-lane="self"] .work-planner-slots{position:absolute;inset-inline:0}
+.work-planner-lane[data-lane="self"] .work-planner-marker{container-type:size}
+@container (width < 120px) and (height >= 36px){
+  .work-planner-marker>span{line-height:17px}
+  .work-planner-marker time{display:block}
+}
 .work-planner-slots{display:grid;grid-auto-flow:column dense;grid-template-rows:repeat(var(--minutes),1px);grid-auto-columns:minmax(52px,1fr)}
 .work-planner-marker{position:relative;display:block;min-width:0;align-self:stretch;margin:0 1px;border:0;background:transparent;padding:0 3px;color:var(--ink);text-align:left;font:600 12px/22px system-ui;cursor:pointer}
 .work-planner-marker.has-duration{background:linear-gradient(to bottom,var(--tint) var(--duration),transparent var(--duration))}

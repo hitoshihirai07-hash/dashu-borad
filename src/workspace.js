@@ -407,7 +407,16 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   }
   function dailyPlannerHTML(day){
     const plan=dailyPlanner(value,day,getTimeRecords(),{today:localDate(),showTasks:calendarFlags.tasks,showEvents:calendarFlags.events});
-    const lanes=[['events','予定'],['self','自分の作業'],['ai','AIに依頼']];
+    // Merge only the display. Keep event actions and time records independent.
+    const lanes=[['self','自分の作業・予定'],['ai','AIに依頼']];
+    const timed={
+      self:plan.timeline.filter(item=>item.kind==='event'||item.assignee==='self'),
+      ai:plan.timeline.filter(item=>item.assignee==='ai')
+    };
+    const untimed={
+      self:[...plan.lanes.events,...plan.lanes.self].filter(item=>!item.time),
+      ai:plan.lanes.ai.filter(item=>!item.time)
+    };
     const minutes=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
     const firstHour=plan.timeline.reduce((hour,item)=>Math.min(hour,Math.floor(minutes(item.time)/60)),7);
     const lastHour=plan.timeline.reduce((hour,item)=>Math.max(hour,Math.floor(minutes(item.time)/60)+1,
@@ -435,23 +444,36 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       return `<div class="work-planner-card ${item.assignee==='ai'?'is-ai':'is-self'} ${item.done?'is-done':''}"><button type="button" class="work-planner-open" data-workspace-select-task="${esc(item.id)}"><strong>${esc(item.title)}</strong></button>${item.virtual?'<small>ルーチン予定（予測）</small>':''}${item.time?`<small>${item.timeType==='依頼'?'依頼時刻':'予定'} ${esc(item.time)}${item.endTime?'〜'+esc(item.endTime):''}</small>`:''}${item.assignee==='ai'?`<small>${esc(item.aiService||'AI')} ・ ${esc(aiNames[item.aiState])}</small>${!item.done?`<select class="work-planner-ai-select" data-workspace-ai-status="${esc(item.id)}" aria-label="${esc(item.title)}のAI状況">${aiOptions(item.aiState)}</select>`:''}`:`<small>${item.done?'完了':'自分の作業'}</small>`}${tracking}</div>`;
     };
     let detailIndex=0;
-    const marker=item=>{
+    const marker=(item,origin=firstHour*60)=>{
       const id=`planner-detail-${detailIndex++}`;
       const time=item.allDay?'終日':item.time||'時刻未設定';
       const when=time+(item.endTime?'〜'+item.endTime:'');
       const start=item.time?minutes(item.time):0;
       const duration=item.endTime?minutes(item.endTime)-start:0;
-      const position=item.time?` style="grid-row:${start-firstHour*60+1} / span ${Math.max(minTarget,duration)};--duration:${duration}px"`:'';
-      return `<button type="button" class="work-planner-marker ${duration?'has-duration':'at-point'} ${item.done?'is-done':''}"${position} popovertarget="${id}" title="${esc(when+' '+item.title)}"><span>${item.time||item.allDay?`<time>${esc(time)}</time> `:''}${esc(item.title)}</span></button>
+      const position=item.time?` style="grid-row:${start-origin+1} / span ${Math.max(minTarget,duration)};--duration:${duration}px"`:'';
+      return `<button type="button" data-kind="${item.kind}" aria-label="${esc((item.kind==='event'?'予定':item.assignee==='ai'?'AIに依頼':'自分の作業')+' '+when+' '+item.title)}" class="work-planner-marker ${duration?'has-duration':'at-point'} ${item.done?'is-done':''}"${position} popovertarget="${id}" title="${esc(when+' '+item.title)}"><span>${item.time||item.allDay?`<time>${esc(time)}</time> `:''}${esc(item.title)}</span></button>
         <div popover id="${id}" class="work-planner-popover" aria-label="${esc(item.title)}">${card(item)}<button type="button" class="text-button" popovertarget="${id}" popovertargetaction="hide">閉じる</button></div>`;
     };
-    const hasUntimed=lanes.some(([lane])=>plan.lanes[lane].some(item=>!item.time));
+    // Isolate overlapping tap targets so a single conflict won't narrow the entire day.
+    const personalSlots=items=>{
+      const groups=[];
+      for(const item of items){
+        const start=minutes(item.time),end=Math.max(start+minTarget,item.endTime?minutes(item.endTime):0);
+        const last=groups.at(-1);
+        if(!last||start>=last.end)groups.push({start,end,items:[item]});
+        else{last.items.push(item);last.end=Math.max(last.end,end);}
+      }
+      return groups.map(({start,end,items})=>
+        `<div class="work-planner-slots" style="top:${start-firstHour*60}px;--minutes:${end-start}">${items.map(item=>marker(item,start)).join('')}</div>`
+      ).join('');
+    };
+    const hasUntimed=lanes.some(([lane])=>untimed[lane].length);
     return `<div class="work-day-planner"><div class="work-day-summary"><span><strong>自分の作業記録：${esc(timeText(plan.selfMinutes))}</strong>（入力済みの合計）</span><span>AIタスク：${plan.lanes.ai.length}件</span><span>予定：${plan.lanes.events.length}件</span>${calendarFlags.habits&&day<=localDate()?`<span>習慣：${(value.habits[day]||[]).length}/${HABITS.length}件</span>`:''}</div><p class="muted">予定時間と実際の記録時間は別です。AIの依頼中・確認待ちの経過時間は作業時間に含めません。AI状況は手動で更新します。</p>
       <div class="work-planner-grid" aria-label="${esc(day)}の1日手帳" style="--minutes:${gridMinutes}">
         <div class="work-planner-heading">時刻</div>${lanes.map(([,label])=>`<div class="work-planner-heading">${label}</div>`).join('')}
         <div class="work-planner-ruler">${hours.map(hour=>`<time>${String(hour).padStart(2,'0')}:00</time>`).join('')}</div>
-        ${lanes.map(([lane,label])=>`<section class="work-planner-lane" data-lane="${lane}" aria-label="${label}"><div class="work-planner-slots">${plan.lanes[lane].filter(item=>item.time).map(marker).join('')}</div></section>`).join('')}
-        ${hasUntimed?`<div class="work-planner-undated-label">終日・<br>時刻未設定</div>${lanes.map(([lane,label])=>`<section class="work-planner-undated" data-lane="${lane}" aria-label="${label}（終日・時刻未設定）">${plan.lanes[lane].filter(item=>!item.time).map(marker).join('')}</section>`).join('')}`:''}
+        ${lanes.map(([lane,label])=>`<section class="work-planner-lane" data-lane="${lane}" aria-label="${label}">${lane==='self'?personalSlots(timed.self):`<div class="work-planner-slots">${timed.ai.map(item=>marker(item)).join('')}</div>`}</section>`).join('')}
+        ${hasUntimed?`<div class="work-planner-undated-label">終日・<br>時刻未設定</div>${lanes.map(([lane,label])=>`<section class="work-planner-undated" data-lane="${lane}" aria-label="${label}（終日・時刻未設定）">${untimed[lane].map(item=>marker(item)).join('')}</section>`).join('')}`:''}
       </div>
       <section><h3>この日の作業記録</h3>${otherRecords.length?`<ul>${recordRows(otherRecords)}</ul>`:''}<button type="button" class="button secondary" data-planner-date="${day}">タスクなしで記録</button></section>
       <div class="workspace-actions work-planner-add"><button type="button" class="button secondary" data-workspace-new-dated-task="${esc(day)}">＋タスク</button><button type="button" class="button secondary" data-workspace-new-event="${esc(day)}">＋予定</button><button type="button" class="button secondary" data-workspace-new-ai-task="${esc(day)}">＋AIに依頼</button></div>

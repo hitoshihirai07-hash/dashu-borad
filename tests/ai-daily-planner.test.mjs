@@ -31,7 +31,7 @@ test('AI states track request/review without inventing execution time',()=>{
   assert.throws(()=>workspaceSetAiState(w,w.tasks[0].id,'requested',id),/不正/);
   assert.throws(()=>workspaceSetAiState(w,t.id,'other',id),/不正/);
 });
-test('3 lanes render assigned tasks, AI requests and events; only manual records count as work',()=>{
+test('3 source groups preserve assigned tasks, AI requests and events; only manual records count as work',()=>{
   const w=base();const aiTask=w.tasks[1];
   const records=[{date:'2026-11-08',minutes:30,deleted:false,taskId:w.tasks[0].id},{date:'2026-11-08',minutes:30,deleted:false,taskId:aiTask.id},{date:'2026-11-08',minutes:120,deleted:true},{date:'2026-11-07',minutes:480,deleted:false}];
   const p=dailyPlanner(w,'2026-11-08',records);
@@ -75,8 +75,8 @@ test('next recurrence keeps AI assignment but clears prior AI request timestamps
   const planned=dailyPlanner(w,'2026-11-22',[]);
   assert.equal(planned.lanes.ai[0].virtual,true,'future recurring tasks appear as predictions, not saved rows');
 });
-test('calendar day tab and AI state picker work without changing existing task status',()=>{
-  const w=base(),nodes=new Map(),listeners={};
+function withPlanner(w,check){
+  const nodes=new Map(),listeners={};
   const element=()=>({value:'',checked:false,innerHTML:'',textContent:'',hidden:false,reset(){},addEventListener(name,fn){this.callbacks??={};this.callbacks[name]=fn;},querySelectorAll(){return [];},showModal(){},close(){}});
   for(const key of ['#workspace-form','#workspace-dialog','#workspace-title','#workspace-form-error','#work-task-stage-field','#workspace-ai-settings'])nodes.set(key,element());
   const form=nodes.get('#workspace-form');form.elements={};
@@ -87,10 +87,57 @@ test('calendar day tab and AI state picker work without changing existing task s
   try{
     const storage=new Map([['toki-workspace-v1',JSON.stringify(w)]]);
     const ui=createWorkspace({storage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},render(){},toast(){},escapeHTML:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icon:()=>'',getTimeRecords:()=>[{date:'2026-11-08',minutes:30,deleted:false}],uid:id,localDate:()=> '2026-11-08',startRecord(){}});
+    check(ui,form);
+  }finally{Object.assign(globalThis,old);}
+}
+
+test('only overlapping personal tasks and events share space, with separate actions and untimed items',()=>{
+  const date='2026-11-08';
+  let w=add(base(),'events',{title:'打ち合わせ',date,time:'09:30',endTime:'10:15'});
+  const meeting=w.events.at(-1);
+  w=add(w,'events',{title:'提出日',date,allDay:true});
+  w=add(w,'tasks',{title:'次の準備',due:date,priority:'normal',status:'todo'});
+  w=add(w,'tasks',{title:'要約依頼',due:date,priority:'normal',status:'todo',assignee:'ai'});
+  withPlanner(w,ui=>{
+    const grid=ui.calendar();
+    const slots=grid.split('<section class="work-planner-lane"')[1].split('<div class="work-planner-slots"').slice(1);
+    assert.equal(slots.length,2);
+    assert.match(slots[0],/top:120px;--minutes:75/);
+    assert.match(slots[0],/記事を確認する.*?grid-row:31 \/ span 45.*?打ち合わせ/s);
+    assert.match(slots[0],new RegExp('data-workspace-event-status="'+meeting.id+'"'));
+    assert.match(slots[0],new RegExp('data-planner-task="'+w.tasks[0].id+'"'));
+    assert.match(slots[1],/top:300px;--minutes:60.*?外出/s);
+    const [personal,ai]=grid.split('<section class="work-planner-undated"').slice(1);
+    assert.match(personal,/予定 終日 提出日.*?自分の作業 時刻未設定 次の準備/s);
+    assert.doesNotMatch(personal,/要約依頼/);
+    assert.match(ai,/AIに依頼 時刻未設定 要約依頼/);
+    ui.click({dataset:{workspaceEventStatus:meeting.id,status:'done'}});
+    assert.equal(ui.get().events.find(e=>e.id===meeting.id).status,'done');
+    assert.deepEqual(ui.get().tasks,w.tasks);
+    assert.match(ui.calendar(),/自分の作業記録：0時間30分/);
+  });
+});
+
+test('calendar day tab and AI state picker work without changing existing task status',()=>{
+  const w=base();
+  withPlanner(w,(ui,form)=>{
     assert.match(ui.calendar(),/data-workspace-calendar-view="day" class="active"/);
     assert.doesNotMatch(ui.home(true),/home-planner-preview|1日手帳を開く/);
     const grid=ui.calendar();
-    assert.deepEqual([...grid.matchAll(/class="work-planner-lane" data-lane="(\w+)"/g)].map(m=>m[1]),['events','self','ai']);
+    assert.deepEqual([...grid.matchAll(/class="work-planner-lane" data-lane="(\w+)"/g)].map(m=>m[1]),['self','ai']);
+    assert.match(grid,/自分の作業・予定/);
+    const [personal,ai]=grid.split('<section class="work-planner-lane"').slice(1);
+    assert.match(personal,/自分の作業 09:00〜10:00 記事を確認する.*?予定 12:00〜13:00 外出/s);
+    assert.doesNotMatch(personal,/分析をAIに依頼/);
+    assert.match(ai,/分析をAIに依頼/);
+    ui.change({dataset:{workspaceCalendarFilter:'events'},checked:false});
+    assert.doesNotMatch(ui.calendar(),/外出/);
+    assert.match(ui.calendar(),/記事を確認する/);
+    ui.change({dataset:{workspaceCalendarFilter:'events'},checked:true});
+    ui.change({dataset:{workspaceCalendarFilter:'tasks'},checked:false});
+    assert.match(ui.calendar(),/外出/);
+    assert.doesNotMatch(ui.calendar(),/記事を確認する|分析をAIに依頼/);
+    ui.change({dataset:{workspaceCalendarFilter:'tasks'},checked:true});
     assert.match(grid,/--duration:60px/);
     assert.match(grid,/popovertarget="planner-detail-/);
     ui.click({dataset:{workspaceCalendarView:'month'}});
@@ -117,5 +164,5 @@ test('calendar day tab and AI state picker work without changing existing task s
     assert.equal(created.title,'新しいAI作業');
     assert.equal(created.aiService,'Claude');
     assert.match(created.aiRequestedAt,/T/);
-  }finally{Object.assign(globalThis,old);}
+  });
 });
