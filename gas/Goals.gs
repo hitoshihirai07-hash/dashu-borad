@@ -1,10 +1,16 @@
 // 既存 doPost の認証後、promote 判定の前から呼ぶ。ロックは doPost の finally で解放。
 function handleGoals_(body, lock) {
   lock.waitLock(10000);
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('Goal・目標管理');
-  if (ss.getId() !== '1iVXIOmBlTsNsuNE1sJE1ASopWL_BVX7TOqR77YY9Ito' ||
-      !sheet || sheet.getSheetId() !== 198620271) throw Error('対象シートを確認してください。');
+  const GOAL_SPREADSHEET_ID = '1iVXIOmBlTsNsuNE1sJE1ASopWL_BVX7TOqR77YY9Ito';
+  const GOAL_SHEET_NAME = 'Goal・目標管理';
+  const GOAL_SHEET_GID = 198620271;
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = (active && active.getId() === GOAL_SPREADSHEET_ID)
+    ? active
+    : SpreadsheetApp.openById(GOAL_SPREADSHEET_ID);
+  const sheet = ss.getSheetByName(GOAL_SHEET_NAME);
+  if (ss.getId() !== GOAL_SPREADSHEET_ID || !sheet || sheet.getSheetId() !== GOAL_SHEET_GID)
+    throw Error('対象シートを確認してください。');
   function read() {
     const range = sheet.getRange(1, 1, Math.max(1, sheet.getLastRow()), 7);
     const data = range.getValues();
@@ -36,21 +42,32 @@ function handleGoals_(body, lock) {
     } else if (matches.length!==1||matches[0].invalid||matches[0].id!==c.id||
                matches[0].row!==c.row||matches[0].name!==c.oldName) throw Error('対象行を再取得してください。');
   }
-  // RichTextValue keeps IDs, leading zeros and text starting with "=" literal.
-  const text = v=>SpreadsheetApp.newRichTextValue().setText(v).build();
-  for (const c of body.changes) {
-    if (c.row) {
-      const pair = sheet.getRange(c.row,1,1,2).getValues()[0];
-      if (pair[0]!==c.id||pair[1]!==c.oldName) throw Error('シートが変更されました。再取得してください。');
-      sheet.getRange(c.row,2).setRichTextValue(text(c.name));
-    } else {
-      const at = sheet.getLastRow()+1;
-      if (at>sheet.getMaxRows()) sheet.insertRowAfter(at-1);
-      const target = sheet.getRange(at,1,1,7);
-      if (!target.isBlank()) throw Error('追加位置が変更されました。再取得してください。');
-      const today = Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone(),'yyyy-MM-dd');
-      target.setRichTextValues([[c.id,c.name,c.goal,c.done,'','検討中',today].map(text)]);
-    }
+  // A〜D列のみ RichTextValue で書き込み（先頭0・"="もそのまま保持し、先頭'を混ぜない）。E列は空欄のまま触らず、F・G列は通常値で書く。
+  const toRich = v => SpreadsheetApp.newRichTextValue().setText(String(v)).build();
+  const updates = body.changes.filter(c => c.row > 0);
+  const adds = body.changes.filter(c => !c.row);
+  for (const c of updates) {
+    const pair = sheet.getRange(c.row, 1, 1, 2).getValues()[0];
+    if (pair[0] !== c.id || pair[1] !== c.oldName) throw Error('シートが変更されました。再取得してください。');
+    const nameCell = sheet.getRange(c.row, 2);
+    nameCell.setNumberFormat('@');
+    nameCell.setRichTextValue(toRich(c.name));
+  }
+  if (adds.length) {
+    const lastDataRow = before.rows.reduce((max, r) => Math.max(max, r.row), 1);
+    const startRow = Math.max(lastDataRow, sheet.getLastRow()) + 1;
+    const endRow = startRow + adds.length - 1;
+    if (endRow > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), endRow - sheet.getMaxRows());
+    const block = sheet.getRange(startRow, 1, adds.length, 7);
+    if (!block.isBlank()) throw Error('追加位置が変更されました。再取得してください。');
+    const textRange = sheet.getRange(startRow, 1, adds.length, 4);
+    textRange.setNumberFormat('@');
+    textRange.setRichTextValues(adds.map(c => [toRich(c.id), toRich(c.name), toRich(c.goal), toRich(c.done)]));
+    sheet.getRange(startRow, 6, adds.length, 1).setValues(adds.map(() => ['検討中']));
+    const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+    const dateRange = sheet.getRange(startRow, 7, adds.length, 1);
+    dateRange.setNumberFormat('yyyy-mm-dd');
+    dateRange.setValues(adds.map(() => [today]));
   }
   SpreadsheetApp.flush();
   return jsonResponse_({ok:true,...read()});

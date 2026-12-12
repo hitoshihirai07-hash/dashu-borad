@@ -40,40 +40,63 @@ test('confirmed goals preserve blank criteria, flag divergence and feed both pro
   }
 });
 
-function fakeGas(){
+function fakeGas({standalone=false}={}){
  const grid=[['プロジェクトID','プロジェクト名','目標','完了条件','目標期限','設定状態','更新日']];
+ const touched=[];
+ let maxRows=501;
+ const ensureRow=idx=>{while(grid.length<=idx)grid.push(['','','','','','','']);};
  const sheet={
-  getSheetId:()=>198620271,getLastRow:()=>grid.length,getMaxRows:()=>501,
+  getSheetId:()=>198620271,getLastRow:()=>grid.length,getMaxRows:()=>maxRows,
+  insertRowsAfter:(_,count)=>{maxRows+=count;},
   getRange(r,c,h=1,w=1){
-   const getValues=()=>grid.slice(r-1,r-1+h).map(line=>line.slice(c-1,c-1+w));
+   const getValues=()=>Array.from({length:h},(_,ri)=>(grid[r-1+ri]||['','','','','','','']).slice(c-1,c-1+w));
    return {getValues,getFormulas:()=>getValues().map(line=>line.map(()=>'')),
-    isBlank:()=>r>grid.length,setRichTextValues:values=>{grid[r-1]=Array.from(values[0]);},
-    setRichTextValue:v=>{grid[r-1][c-1]=v;}};
+    isBlank:()=>getValues().every(line=>line.every(v=>v==='')),
+    setNumberFormat(){return this;},
+    setValues:values=>{
+     touched.push({op:'setValues',r,c,h,w});
+     values.forEach((row,ri)=>{ensureRow(r-1+ri);row.forEach((v,ci)=>{grid[r-1+ri][c-1+ci]=v;});});
+    },
+    setRichTextValues:values=>{
+     touched.push({op:'setRichTextValues',r,c,h,w});
+     values.forEach((row,ri)=>{ensureRow(r-1+ri);row.forEach((v,ci)=>{grid[r-1+ri][c-1+ci]=v;});});
+    },
+    setRichTextValue:v=>{
+     touched.push({op:'setRichTextValue',r,c,h:1,w:1});
+     ensureRow(r-1);grid[r-1][c-1]=v;
+    }};
   }
  };
  const ss={getId:()=> '1iVXIOmBlTsNsuNE1sJE1ASopWL_BVX7TOqR77YY9Ito',getSheetByName:()=>sheet,getSpreadsheetTimeZone:()=> 'Asia/Tokyo'};
  const context=vm.createContext({jsonResponse_:x=>JSON.parse(JSON.stringify(x)),
-   SpreadsheetApp:{getActiveSpreadsheet:()=>ss,flush(){},newRichTextValue:()=>({setText:v=>({build:()=>v})})},
-   Utilities:{DigestAlgorithm:{},Charset:{},computeDigest:(_,s)=>createHash('sha256').update(s).digest('hex'),base64EncodeWebSafe:v=>v,formatDate:()=> '2026-12-12'}});
+   SpreadsheetApp:{getActiveSpreadsheet:()=>standalone?null:ss,openById:id=>{assert.equal(id,ss.getId());return ss;},flush(){},newRichTextValue:()=>({setText:v=>({build:()=>v})})},
+   Utilities:{DigestAlgorithm:{},Charset:{},computeDigest:(_,s)=>createHash('sha256').update(s).digest('hex'),base64EncodeWebSafe:v=>v,formatDate:(_,tz)=>{assert.equal(tz,'Asia/Tokyo');return '2026-12-12';}}});
  vm.runInContext(readFileSync(new URL('../gas/Goals.gs',import.meta.url),'utf8'),context);
- return {grid,call:body=>context.handleGoals_(body,{waitLock(){}})};
+ return {grid,touched,call:body=>context.handleGoals_(body,{waitLock(){}})};
 }
-test('GAS rejects stale/duplicate writes and only touches B on rename',async()=>{
- const {grid,call}=fakeGas();
+test('GAS rejects stale/duplicate writes, batches multi-row adds without touching col E, and only touches B on rename',async()=>{
+ const {grid,touched,call}=fakeGas();
  const read=()=>call({action:'goalRead'});
  const send=(version,changes)=>call({action:'goalSync',version,changes});
- const {changes}=await plan([],true);
+ const twoState=workspaceChange(state,'projects',{title:'B',goal:'=テスト',doneCriteria:''},'',()=> '002');
+ const {changes}=await planGoals(twoState,['A','B'],[],new Map(),true);
+ assert.equal(changes.length,2);
  const added=send(read().version,changes);
  assert.deepEqual(grid[1],['001','A','初期','公開','','検討中','2026-12-12']);
+ assert.deepEqual(grid[2],['002','B','=テスト','','','検討中','2026-12-12']);
+ assert.equal(touched.some(t=>t.c<=5&&t.c+t.w-1>=5),false);
  assert.throws(()=>send(added.version,changes));
  grid[1].splice(2,5,'手動編集','完了','2027-01-01','確定','更新済');
  const keep=grid[1].slice(2);
- assert.equal((await plan(read().rows,true)).changes.length,0);
+ assert.equal((await planGoals(twoState,['A','B'],read().rows,new Map(),true)).changes.length,0);
  const rename=[{id:'001',oldName:'A',name:'新名称',row:2}];
  assert.throws(()=>send(added.version,rename),/再取得/);
  send(read().version,rename);
  assert.equal(grid[1][1],'新名称');assert.deepEqual(grid[1].slice(2),keep);
- assert.equal(grid.length,2);
+ assert.equal(grid.length,3);
+ // Standalone fallback via openById also works.
+ const standalone=fakeGas({standalone:true});
+ assert.deepEqual(standalone.call({action:'goalRead'}).rows,[]);
 });
 function authorized(method='GET',body=null,extraHeaders={}){
  const token='v2.'+'A'.repeat(43),key='__toki_session_v2__:'+createHash('sha256').update(token).digest('hex');
