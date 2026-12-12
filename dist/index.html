@@ -3374,13 +3374,21 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
       ${!last.did&&!last.issues&&!last.nextAction?'<p class="muted">前回は時間のみ記録されています。</p>':''}
     </section>`;
   }
+  function taskTimerButtons(task,timer,startLabel='作業を開始'){
+    if(!workTimer)return '';
+    const id=esc(task.id);
+    if(timer?.taskId===task.id){
+      const toggle=timer.paused
+        ?`<button type="button" class="button secondary" data-workspace-work-resume="${id}">再開</button>`
+        :`<button type="button" class="button secondary" data-workspace-work-pause="${id}">一時停止</button>`;
+      return `${toggle}<button type="button" class="button primary" data-workspace-work-finish="${id}">作業を終了</button>`;
+    }
+    return task.status==='done'?'':`<button type="button" class="button primary" data-workspace-work-start="${id}">${startLabel}</button>`;
+  }
   function detailTask(t,showProjectOverdue=false){
     const records=timeEntries('',t.id),summary=taskWorkSummary(t.id,getTimeRecords(),value.reviews),minutes=summary.totalMinutes,progress=workspaceTaskProgress(t);
-    const activeTimer=workTimer?.get?.(),isTimingThis=activeTimer?.taskId===t.id;
     const overdue=showProjectOverdue&&t.due&&t.due<localDate()&&!['done','waiting','someday'].includes(t.status);
-    const timerButtons=workTimer?(isTimingThis
-      ?`${activeTimer.paused?`<button type="button" class="button secondary" data-workspace-work-resume="${esc(t.id)}">再開</button>`:`<button type="button" class="button secondary" data-workspace-work-pause="${esc(t.id)}">一時停止</button>`}<button type="button" class="button primary" data-workspace-work-finish="${esc(t.id)}">作業を終了</button>`
-      :(t.status!=='done'?`<button type="button" class="button primary" data-workspace-work-start="${esc(t.id)}">作業を開始</button>`:'')):'';
+    const timerButtons=taskTimerButtons(t,workTimer?.get?.());
     return `<section class="panel work-detail" aria-label="タスク詳細">
       <div class="work-detail-head"><div><span class="work-eyebrow">タスク詳細</span><h2>${esc(t.title)}</h2><p class="workspace-meta">${esc(t.project||'未分類')} ・ ${dated(t)}${timeLabel(t)} ・ ${completedLabel(t)}${t.stage?' ・ '+esc(t.stage):''}</p></div><div class="workspace-actions"><button type="button" class="button secondary work-edit" data-workspace-edit="tasks:${esc(t.id)}">編集</button><button type="button" class="button secondary" data-workspace-delete="tasks:${esc(t.id)}">削除</button></div></div>
       <details class="work-inline-date"><summary>日付変更</summary><div class="work-inline-date-fields"><input type="date" value="${esc(t.due)}" aria-label="予定日"><button class="button secondary" data-workspace-inline-date="${esc(t.id)}">変更</button></div></details>
@@ -3634,7 +3642,8 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     <section class="panel workspace-home"><div class="panel-heading"><h2>期限・進行中のタスク</h2><a class="text-button" href="#tasks">タスク一覧へ</a></div><div class="workspace-home-stats"><span>今日 ${b.today.length}件</span><span>期限切れ ${b.overdue.length}件</span><span>進行中 ${value.tasks.filter(x=>x.status==='doing').length}件</span></div>${overdueNotice(b.overdue,true)}${b.review.length?`<div class="work-review-reminder"><strong>確認目安が来た待機タスク ${b.review.length}件</strong><p>情報が出たか確認して、作業できるようになったら「未着手」に戻してください。</p>${taskList(b.review.slice(0,3))}<a href="#tasks" class="text-button">待機タスクを確認する</a></div>`:''}${focus.length?taskList(focus):'<p class="muted">今日のタスクはありません。やることを追加できます。</p>'}<div class="workspace-actions"><button type="button" class="button primary" data-workspace-new="tasks">${icon('plus')}タスクを追加</button><a class="button secondary" href="#projects">プロジェクトを開く</a></div></section>`;
   }
   function dailyPlannerHTML(day){
-    const plan=dailyPlanner(value,day,getTimeRecords(),{today:localDate(),showTasks:calendarFlags.tasks,showEvents:calendarFlags.events});
+    const today=localDate(),timer=workTimer?.get?.();
+    const plan=dailyPlanner(value,day,getTimeRecords(),{today,showTasks:calendarFlags.tasks,showEvents:calendarFlags.events});
     // Merge only the display. Keep event actions and time records independent.
     const lanes=[['self','自分の作業・予定'],['ai','AIに依頼']];
     const timed={
@@ -3663,12 +3672,26 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     const recordRows=rows=>rows.map(r=>`<li><button type="button" class="text-button" data-edit="${esc(r.id)}">${esc(r.activity||'時間記録')} ・ ${r.minutes}分を編集</button></li>`).join('');
     const displayedTasks=new Set([...plan.lanes.self,...plan.lanes.ai].filter(t=>!t.virtual).map(t=>t.id));
     const otherRecords=dayRecords.filter(r=>!displayedTasks.has(r.taskId));
+    const isTiming=item=>!item.virtual&&timer?.taskId===item.id&&(day===today||day===timer.startedDate);
+    function plannerActions(item){
+      const manual=`<button type="button" class="work-planner-action" data-planner-date="${day}" data-planner-task="${esc(item.id)}">実績を記録</button>`;
+      const active=isTiming(item);
+      if(!active){
+        if(!workTimer||day!==today||!['todo','doing'].includes(item.status))return manual;
+        if(timer)return `<small>別のタスクを${timer.paused?'一時停止中':'計測中'}です。</small>${manual}`;
+      }
+      const status=active?`<small>${timer.paused?'一時停止中':'計測中'} ・ 開始 ${esc(timer.startTime)}</small>`:'';
+      const ai=item.assignee==='ai';
+      const hint=ai?'<small>依頼文の作成や確認を計測します。AIの応答を待つ間は一時停止してください。</small>':'';
+      const buttons=taskTimerButtons(item,timer,ai?'自分の作業を開始':'作業を開始');
+      return `${status}${hint}<div class="work-task-quick-buttons">${buttons}${active?'':manual}</div>`;
+    }
     const card=item=>{
       if(item.kind==='event')return `<div class="work-planner-card is-event ${item.done?'is-done':''}"><button type="button" class="work-planner-open" data-workspace-edit="events:${esc(item.id)}"><strong>${esc(item.title)}</strong></button><small>${item.allDay?'終日':item.time?`${esc(item.time)}${item.endTime?'〜'+esc(item.endTime):''}`:'時刻未設定'} ・ ${item.done?'完了':'予定'}</small><button type="button" class="work-planner-action" data-workspace-event-status="${esc(item.id)}" data-status="${item.done?'todo':'done'}">${item.done?'戻す':'完了'}</button></div>`;
       const records=recordsByTask.get(item.id)||[];
       const actual=records.reduce((sum,r)=>sum+r.minutes,0);
       const actualLabel=`この日の実績 ${actual}分`;
-      const tracking=item.virtual?'':`${item.estimateMinutes!=null?`<small>見積もり ${item.estimateMinutes}分</small>`:''}${records.length?`<details><summary>${actualLabel}</summary><ul>${recordRows(records)}</ul></details>`:`<small>${actualLabel}</small>`}<button type="button" class="work-planner-action" data-planner-date="${day}" data-planner-task="${esc(item.id)}">実績を記録</button>`;
+      const tracking=item.virtual?'':`${item.estimateMinutes!=null?`<small>見積もり ${item.estimateMinutes}分</small>`:''}${records.length?`<details><summary>${actualLabel}</summary><ul>${recordRows(records)}</ul></details>`:`<small>${actualLabel}</small>`}${plannerActions(item)}`;
       return `<div class="work-planner-card ${item.assignee==='ai'?'is-ai':'is-self'} ${item.done?'is-done':''}"><button type="button" class="work-planner-open" data-workspace-select-task="${esc(item.id)}"><strong>${esc(item.title)}</strong></button>${item.virtual?'<small>ルーチン予定（予測）</small>':''}${item.time?`<small>${item.timeType==='依頼'?'依頼時刻':'予定'} ${esc(item.time)}${item.endTime?'〜'+esc(item.endTime):''}</small>`:''}${item.assignee==='ai'?`<small>${esc(item.aiService||'AI')} ・ ${esc(aiNames[item.aiState])}</small>${!item.done?`<select class="work-planner-ai-select" data-workspace-ai-status="${esc(item.id)}" aria-label="${esc(item.title)}のAI状況">${aiOptions(item.aiState)}</select>`:''}`:`<small>${item.done?'完了':'自分の作業'}</small>`}${tracking}</div>`;
     };
     let detailIndex=0;
@@ -5917,7 +5940,11 @@ function resumeWorkTimer(){
 function finishWorkTimer(outcome){
   if(!workTimerState)return;
   const elapsed=elapsedTimerMs(workTimerState);
-  if(!workTimerState.paused)saveWorkTimer({...workTimerState,accumulatedMs:elapsed,resumedAt:null,paused:true});
+  if(!workTimerState.paused){
+    saveWorkTimer({...workTimerState,accumulatedMs:elapsed,resumedAt:null,paused:true});
+    // Cancelling the record dialog leaves the timer paused and ready to resume.
+    if(view==='calendar')render();
+  }
   const s=workTimerState,task=workspace.get().tasks.find(t=>t.id===s.taskId);
   const minutes=Math.max(1,Math.min(1440,Math.round(elapsed/60000)));
   openRecord('',{

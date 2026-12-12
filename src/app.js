@@ -90,7 +90,11 @@ function resumeWorkTimer(){
 function finishWorkTimer(outcome){
   if(!workTimerState)return;
   const elapsed=elapsedTimerMs(workTimerState);
-  if(!workTimerState.paused)saveWorkTimer({...workTimerState,accumulatedMs:elapsed,resumedAt:null,paused:true});
+  if(!workTimerState.paused){
+    saveWorkTimer({...workTimerState,accumulatedMs:elapsed,resumedAt:null,paused:true});
+    // Cancelling the record dialog leaves the timer paused and ready to resume.
+    if(view==='calendar')render();
+  }
   const s=workTimerState,task=workspace.get().tasks.find(t=>t.id===s.taskId);
   const minutes=Math.max(1,Math.min(1440,Math.round(elapsed/60000)));
   openRecord('',{

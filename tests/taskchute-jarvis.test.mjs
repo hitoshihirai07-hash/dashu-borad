@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-import {KEY,fresh,revise,validate,planMerge,resolveMerge,localDate} from '../src/model.js';
+import {KEY,fresh,revise,validate,planMerge,resolveMerge,localDate,shiftDate} from '../src/model.js';
 import {LIFE_FIELDS} from '../src/life-model.js';
 import {WORKSPACE_KEY,workspaceFresh,workspaceChange,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from '../src/workspace-model.js';
 
@@ -228,4 +228,78 @@ test('ジャビス用プロンプト7種の生成とプロジェクト・タス�
   assert.match(h.copied[0],/プロジェクトの改善案作成/);
   assert.match(h.copied[0],/Player Lens/);
   assert.match(h.copied[0],/検索機能の改善/);
+});
+
+test('1日手帳で開始・中断・再開・終了を行い、継続と完了を保存時に選べる',()=>{
+  const today=localDate();
+  let ws=workspaceFresh();
+  for(const [id,startTime] of [['draft','09:00'],['next','']]){
+    ws=workspaceChange(ws,'tasks',{title:id,due:today,startTime,project:'記事',priority:'normal',status:'todo'},'',()=>id);
+  }
+  const h=createAppHarness({[WORKSPACE_KEY]:JSON.stringify(ws)});
+  h.nav('#calendar');
+  assert.match(h.html(),/data-workspace-work-start="draft"/);
+  assert.match(h.html(),/data-workspace-work-start="next"/);
+  h.click({workspaceWorkStart:'draft'});
+  assert.match(h.html(),/自分の作業・予定/);
+  assert.match(h.html(),/data-workspace-work-pause="draft"/);
+  assert.match(h.html(),/data-workspace-work-finish="draft"/);
+  assert.doesNotMatch(h.html(),/data-workspace-work-start=|data-planner-task="draft"/);
+  assert.match(h.html(),/data-planner-task="next"/);
+  assert.equal(h.readWorkspace().tasks[0].status,'doing');
+  h.click({workspaceWorkPause:'draft'});
+  assert.match(h.html(),/data-workspace-work-resume="draft"/);
+  h.click({workspaceWorkResume:'draft'});
+  assert.match(h.html(),/data-workspace-work-pause="draft"/);
+  h.click({workspaceWorkFinish:'draft'});
+  assert.equal(h.makeEl('#record-dialog').open,true);
+  assert.equal(h.makeEl('rec-taskId').value,'draft');
+  assert.equal(h.makeEl('rec-date').value,today);
+  assert.equal(h.makeEl('rec-outcome').value,'continue');
+  h.click({close:'record-dialog'});
+  assert.equal(h.readRecords().records.length,0);
+  assert.match(h.html(),/data-workspace-work-resume="draft"/);
+  h.click({workspaceWorkResume:'draft'});
+  h.click({workspaceWorkFinish:'draft'});
+  h.makeEl('rec-minutes').value='17';
+  h.submitRecord();
+  assert.equal(h.readRecords().records.length,1);
+  assert.equal(h.readWorkspace().tasks[0].status,'doing');
+  assert.match(h.html(),/この日の実績 17分/);
+  assert.match(h.html(),/data-workspace-work-start="draft"/);
+  h.click({workspaceWorkStart:'draft'});
+  h.click({workspaceWorkFinish:'draft'});
+  h.makeEl('rec-minutes').value='8';
+  h.makeEl('rec-outcome').value='done';
+  h.submitRecord();
+  assert.equal(h.readWorkspace().tasks[0].status,'done');
+  assert.equal(h.timerBar().hidden,true);
+  assert.match(h.html(),/この日の実績 25分/);
+  assert.doesNotMatch(h.html(),/data-workspace-work-start="draft"/);
+  assert.match(h.html(),/data-workspace-work-start="next"/);
+});
+
+test('手帳は予定や別日のタスクを計測せず、AI依頼の状況と手動の作業計測を分ける',()=>{
+  const today=localDate(),tomorrow=shiftDate('day',today,1);
+  let ws=workspaceFresh();
+  ws=workspaceChange(ws,'events',{title:'会議',date:today,time:'11:00'},'',()=>'meeting');
+  ws=workspaceChange(ws,'tasks',{title:'明日の作業',due:tomorrow,priority:'normal',status:'todo'},'',()=>'later');
+  ws=workspaceChange(ws,'tasks',{title:'要約',due:today,priority:'normal',status:'todo',assignee:'ai',aiState:'review'},'',()=>'ai');
+  const h=createAppHarness({[WORKSPACE_KEY]:JSON.stringify(ws)});
+  h.nav('#calendar');
+  assert.match(h.html(),/data-workspace-event-status="meeting"/);
+  assert.doesNotMatch(h.html(),/data-workspace-work-start="meeting"/);
+  assert.match(h.html(),/data-workspace-work-start="ai">自分の作業を開始/);
+  assert.equal(h.timerBar().hidden,true);
+  h.click({workspaceCalendarShift:'1'});
+  assert.match(h.html(),/data-planner-task="later"/);
+  assert.doesNotMatch(h.html(),/data-workspace-work-start=/);
+  h.click({workspaceCalendarShift:'-1'});
+  h.click({workspaceWorkStart:'ai'});
+  h.click({workspaceWorkFinish:'ai'});
+  h.makeEl('rec-minutes').value='5';
+  h.submitRecord();
+  assert.equal(h.readWorkspace().tasks.find(t=>t.id==='ai').aiState,'review');
+  assert.equal(h.readRecords().records[0].taskId,'ai');
+  assert.match(h.html(),/自分の作業記録：0時間5分/);
 });
