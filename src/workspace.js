@@ -1,4 +1,4 @@
-import {WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
+import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
 
 export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
   let value=workspaceFresh(),error='',filter='',search='',taskView='pending',quickSearch='',quickEditId='',pendingQuickNoteId='',formType='tasks',formId='';
@@ -257,7 +257,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         <select id="workspace-range" aria-label="表示範囲">${options(ranges,taskFocus)}</select>
         <select id="workspace-status-filter" aria-label="タスクの状態">${options(states,taskView)}</select>
         <button class="text-button" data-task-options="1" aria-expanded="${taskOptionsOpen}">検索</button>
-        <button class="button primary" aria-label="タスク追加" data-workspace-new="tasks">＋</button></header>
+        <button class="button primary" data-quick-task="tasks" aria-label="タスク追加" data-workspace-new="tasks">＋</button></header>
       ${error?`<p class="notice" role="alert">${esc(error)}</p>`:''}
       ${filter||search||taskSort!=='default'?`<small>${[filter,search,taskSort==='default'?'':'並び替え中'].filter(Boolean).map(esc).join(' ・ ')}</small>`:''}
       ${taskOptionsOpen?`<div class="task-options"><label>タスク検索<input type="search" id="workspace-search" value="${esc(search)}"></label><label>プロジェクト<select id="workspace-project-filter"><option value="">すべて</option>${[...new Set([...names(),...(filter?[filter]:[])])].map(n=>`<option value="${esc(n)}" ${filter===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label>グループ内の並び順<select id="workspace-task-sort">${[['default','標準（進行・優先度順）'],['name','タスク名順'],['priority','優先度順'],['estimate','見積もりが短い順']].map(([key,label])=>`<option value="${key}" ${taskSort===key?'selected':''}>${label}</option>`).join('')}</select></label><button type="button" class="button secondary work-filter-clear" data-workspace-task-clear="1">クリア</button></div>`:''}
@@ -281,7 +281,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     const history=()=>`<section class="panel">${reviewHistory(selectedProject)}<h3>最近の作業記録</h3><button class="text-button" data-workspace-record-project="${esc(selectedProject)}">時間を記録</button>${recordHistory(timeEntries(selectedProject))}${group('完了済みの履歴',done)}</section>`;
     const content=projectTab==='resources'?detailProject(selectedProject):projectTab==='history'?history():`<section class="panel work-project-tasks">${work||'<p>未完了タスクはありません。</p>'}</section>`;
     return `<div class="project-page"><header class="compact-controls"><h1>プロジェクト</h1><select id="project-switch" aria-label="プロジェクトを選択">${projectNames.map(n=>`<option ${n===selectedProject?'selected':''}>${esc(n)}</option>`).join('')}</select>
-      ${selectedProject?`<button class="button primary" data-workspace-new-task="${esc(selectedProject)}">＋タスク</button>`:''}</header>
+      ${selectedProject?`<button class="button primary" data-quick-task="project" data-workspace-new-task="${esc(selectedProject)}">＋タスク</button>`:''}</header>
       ${error?`<p class="notice" role="alert">${esc(error)}</p>`:''}
       <div class="work-project-layout project-columns"><nav class="panel work-project-nav ${projectSettingsOpen?'settings-open':''}" aria-label="プロジェクト一覧"><h2>プロジェクト一覧</h2>${projectNames.map(n=>`<button type="button" class="work-project-choice ${selectedProject===n?'selected':''}" data-workspace-select-project="${esc(n)}" aria-pressed="${selectedProject===n}"><span>${esc(n)}</span><small>${projectStats.get(n).total?projectStats.get(n).percent+'%':'—'}</small></button>`).join('')||'<p class="muted">表示中のプロジェクトはありません。</p>'}
         <button type="button" class="work-project-settings-toggle" data-workspace-manage-projects="1" aria-expanded="${projectSettingsOpen}">表示設定（非表示 ${hiddenNames.length}件）${projectSettingsOpen?' ▲':' ▼'}</button>
@@ -391,7 +391,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         </div>`;
       });
       return `<section class="panel home-card home-doing" aria-label="今日のタスク">
-        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><button type="button" class="button primary" data-workspace-new-dated-task="today">＋ 今日のタスク</button><a class="text-button" href="#tasks">タスク管理</a></div>
+        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><button type="button" class="button primary" data-quick-task="home" data-workspace-new-dated-task="today">＋ 今日のタスク</button><a class="text-button" href="#tasks">タスク管理</a></div>
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
         <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
@@ -506,6 +506,98 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     return `<header class="page-heading"><div><h1>タスクテンプレート</h1><p>何度も使う作業内容とチェックリストを保存します。テンプレートからタスクを追加しても、元のテンプレートは残ります。</p></div><button type="button" class="button primary" data-workspace-new="templates">${icon('plus')}テンプレート作成</button></header>
       <p class="muted work-help">使い方：①テンプレートを登録 → ②「この内容でタスク作成」 → ③期限を設定して保存。ルーチンも設定できます。</p>
       <div class="workspace-cards">${[...value.templates].reverse().map(t=>`<section class="panel workspace-memo"><div class="panel-heading"><h2>${esc(t.title)}</h2><div class="workspace-inline"><button type="button" class="icon-button" data-workspace-edit="templates:${esc(t.id)}" aria-label="編集">${icon('edit')}</button><button type="button" class="icon-button" data-workspace-delete="templates:${esc(t.id)}" aria-label="削除">${icon('trash')}</button></div></div><div class="workspace-meta">${esc(t.project||'未分類')} ・ チェック項目 ${t.steps.length}件</div>${t.detail?`<p class="workspace-body">${clean(t.detail)}</p>`:''}${t.steps.length?`<ul class="work-template-steps">${t.steps.map(s=>`<li>${esc(s.text)}</li>`).join('')}</ul>`:''}<div class="workspace-actions"><button type="button" class="button primary" data-workspace-use-template="${esc(t.id)}">この内容でタスク作成</button></div></section>`).join('')||'<section class="panel"><p class="muted">テンプレートはまだありません。よく使う作業を登録してください。</p></section>'}</div>`;
+  }
+  function quickTask(source,project){
+    const dialog=document.querySelector('#quick-task'),form=dialog.querySelector('form');
+    const {line,literal,estimate,custom,date}=form.elements;
+    const result=form.querySelector('#qt-result'),warning=form.querySelector('#qt-error');
+    const preview=form.querySelector('#qt-preview'),days=[...form.querySelectorAll('#qt-days button')];
+    const fallback=source==='home'?'今日':'日付未定';
+    const presets=[5,10,15,30,45,60,90,120];
+    let manualDay,manualTime,composing=false,saving=false;
+    estimate.options.length=1;
+    for(const n of presets)estimate.add(new Option(n+'分',n));
+    estimate.add(new Option('その他','custom'));
+    form.elements.project.innerHTML=projectOptions(project);
+
+    function draft(){
+      const parsed=parseQuickTask(line.value,literal.checked);
+      const day=manualDay??parsed.day??fallback;
+      const today=localDate();
+      const due=day==='今日'?today:day==='明日'?makeDay(today,1):day==='日付指定'?date.value:'';
+      const minutes=manualTime===undefined?parsed.minutes??null:
+        manualTime==='custom'?Number(custom.value):Number(manualTime)||null;
+      return {title:parsed.title,day,due,estimateMinutes:minutes,project:form.elements.project.value};
+    }
+    function refresh(){
+      warning.textContent='';
+      form.querySelector('#qt-toggle').hidden=!line.value.trim()&&!literal.checked;
+      try{
+        const task=draft();
+        preview.textContent=task.title?'登録名　'+task.title+'　／　'+(task.due||task.day):'';
+        days.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===task.day)));
+        date.hidden=task.day!=='日付指定';
+        if(manualTime===undefined){
+          const n=task.estimateMinutes;
+          estimate.value=n===null?'':presets.includes(n)?String(n):'custom';
+          custom.value=n??'';
+        }
+        custom.hidden=estimate.value!=='custom';
+      }catch(e){preview.textContent='';warning.textContent=e.message;}
+    }
+    function reset(){
+      form.reset();
+      manualDay=manualTime=undefined;
+      form.elements.project.value=project;
+      refresh();
+      line.focus();
+    }
+    function commit(detail){
+      if(saving||composing)return;
+      saving=true;
+      try{
+        const {day,...task}=draft();
+        if(day==='日付指定'&&!task.due)throw Error('作業予定日を選択してください。');
+        const n=task.estimateMinutes;
+        if(n!==null&&(!Number.isInteger(n)||n<1||n>1440))throw Error('見積もりは1〜1440分で指定してください。');
+        if(detail){dialog.close();open('tasks','',task);return;}
+        if(!task.title)throw Error('タスク名を入力してください。');
+        const next=workspaceChange(value,'tasks',{...task,status:'todo',priority:'normal',assignee:'self'},'',uid);
+        const id=next.tasks.at(-1).id;
+        save(next);
+        result.querySelector('span').textContent='端末に保存しました。 '+task.title+'（'+(task.due||'日付未定')+'）';
+        result.querySelector('button').onclick=()=>{
+          if(!visibleTask(id)){warning.textContent='タスクが見つかりません。';return;}
+          dialog.close();open('tasks',id);
+        };
+        result.hidden=false;
+        reset();
+      }catch(e){warning.textContent=e.message;}
+      finally{saving=false;}
+    }
+    form.oninput=event=>{
+      if(event.target===estimate)manualTime=estimate.value;
+      refresh();
+    };
+    for(const b of days)b.onclick=()=>{manualDay=b.textContent;refresh();};
+    for(const b of form.querySelectorAll('[data-close]'))b.onclick=()=>dialog.close();
+    form.querySelector('#qt-detail').onclick=()=>commit(true);
+    line.onpaste=event=>{
+      if(/[\r\n]/.test(event.clipboardData.getData('text'))){
+        event.preventDefault();warning.textContent='1件ずつ貼り付けてください。';
+      }
+    };
+    const events=new AbortController();
+    dialog.addEventListener('close',()=>events.abort(),{once:true});
+    line.addEventListener('compositionstart',()=>{composing=true;},{signal:events.signal});
+    line.addEventListener('compositionend',()=>{composing=false;refresh();},{signal:events.signal});
+    line.onkeydown=event=>{
+      if(event.key==='Enter'&&(event.repeat||event.isComposing||composing||event.keyCode===229))event.preventDefault();
+    };
+    form.onsubmit=event=>{event.preventDefault();event.stopPropagation();commit(false);};
+    result.hidden=true;
+    dialog.showModal();
+    reset();
   }
   function open(type,id='',prefill=null){
     const item=prefill||value[type].find(x=>x.id===id),dialog=document.querySelector('#workspace-dialog'),f=document.querySelector('#workspace-form');
@@ -649,6 +741,11 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   }
   function click(button){
     try{
+      if(button.dataset.quickTask){
+        const source=button.dataset.quickTask;
+        quickTask(source,source==='project'?button.dataset.workspaceNewTask:source==='tasks'?filter:'');
+        return true;
+      }
       if(button.dataset.estimatePreset){
         document.querySelector('#workspace-form').elements.estimateMinutes.value=button.dataset.estimatePreset;
         updateEndSuggestion();return true;

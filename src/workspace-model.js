@@ -596,3 +596,25 @@ export function buildJarvisPrompt({type='next_action',project='',task=null,perio
     '私の承認なしにタスクの登録・編集・完了処理、Notionの変更、開発、実装を行わないでください。'
   ].filter((line,idx,arr)=>!(line===''&&arr[idx-1]==='')).join('\n').trim();
 }
+
+// Only consume complete, trailing tokens. Preserve spelling inside the title.
+export function parseQuickTask(raw,literal=false){
+  if (/[\r\n]/.test(raw)) throw Error('1件ずつ貼り付けてください。');
+  let title=raw.trim(),day,minutes;
+  while(!literal && title){
+    const token=title.match(/\S+$/u)[0];
+    const duration=token.normalize('NFKC').match(/^([+-]?\d+(?:\.\d+)?)(分|時間)$/);
+    if(['今日','明日','未定','日付未定'].includes(token)){
+      if(day)throw Error('日付は1つだけ指定してください。');
+      day=token==='未定'?'日付未定':token;
+    }else if(duration){
+      if(minutes!==undefined)throw Error('見積もりは1つだけ指定してください。');
+      minutes=Number(duration[1])*(duration[2]==='時間'?60:1);
+      if(!/^\d+$/.test(duration[1])||minutes<1||minutes>1440)
+        throw Error('見積もりは整数で1〜1440分の範囲にしてください。');
+    }else break;
+    title=title.slice(0,-token.length).trimEnd();
+  }
+  if(title.length>160)throw Error('タスク名は160文字以内にしてください。');
+  return {title,day,minutes};
+}

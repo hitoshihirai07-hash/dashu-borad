@@ -926,6 +926,29 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 
 .home-doing > [data-notion-action="sync"] {display:block;margin-top:4px;min-height:28px;padding:4px 10px;font-size:12px}
 
+#quick-task{padding:clamp(14px,3vw,24px);width:min(500px,calc(100% - 20px));max-height:calc(100dvh - 20px)}
+#quick-task [hidden]{display:none}
+#qt-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
+#qt-form h2{margin:0;font-size:19px}
+#qt-form :is(input:not([type=checkbox]),select){font-size:16px;width:100%;min-width:0;min-height:44px;padding:9px;border-radius:9px;border:1px solid var(--line);background:white;color:inherit}
+#qt-form label{min-width:0;font-size:13px}
+#qt-toggle input{width:auto;vertical-align:middle}
+#qt-fields,#qt-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#qt-days{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#qt-days button{border-radius:8px;border:1px solid var(--line);background:white;color:inherit;font-size:13px;min-height:42px;padding:2px}
+#qt-days [aria-pressed=true]{background:#e6f5ee;border-color:#247455;color:#165239;font-weight:bold}
+#qt-preview,#qt-result,#qt-error{font-size:13px;line-height:1.5}
+#qt-result{background:#eef8f2;padding:8px;border-radius:8px}
+#qt-error{color:#a33327}
+#qt-error:empty,#qt-preview:empty{display:none}
+#qt-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#qt-detail{margin-right:auto}
+#qt-actions button{min-height:44px}
+@media(max-width:360px){#qt-days,#qt-fields{grid-template-columns:1fr 1fr}#qt-actions button{padding:6px;font-size:13px}}
+#qt-form #qt-toggle{display:flex;gap:7px;align-items:center;margin:0;min-height:30px;cursor:pointer}
+#qt-form #qt-toggle[hidden]{display:none}
+#qt-toggle input[type=checkbox]{width:17px;height:17px;min-height:0;margin:0;accent-color:#246347}
+
 .notion-tabs{display:flex;gap:.5rem;margin:1rem 0}.notion-tabs .button{min-width:100px;justify-content:center}
 .notion-panel{margin:1rem 0;padding:1.2rem}.notion-panel h2{margin:0 0 .8rem}
 .notion-form{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid #dce7de;border-radius:12px;background:#f7fbf8}
@@ -1256,7 +1279,29 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
     <details class="mobile-more"><summary><span data-icon="grid"></span><span>その他</span></summary><div class="mobile-more-links"><a href="#baseball" data-nav="baseball"><span data-icon="calendar"></span><span>⚾ 試合管理</span></a><a href="#share" data-nav="share">設定</a></div></details>
   </nav>
   <div class="sidebar-foot"><a href="#share" data-nav="share"><span data-icon="save"></span><span>設定<small>バックアップと同期</small></span></a></div>
-</aside><div class="workspace" inert><div class="topbar"><span>自分のペースで、積み重ねる。</span><span id="save-status" role="status">端末保存</span></div><div id="work-timer-bar" class="work-timer-bar" hidden></div><main id="main" tabindex="-1"></main><footer><a href="#share">バックアップ・共有</a> <button type="button" id="logout-button" class="button secondary">ログアウト</button></footer></div><dialog id="record-dialog" aria-labelledby="record-title"><form id="record-form"><div class="dialog-heading"><h2 id="record-title">時間を記録</h2><button type="button" class="icon-button" data-close="record-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><p class="muted">自分が実際に作業した分数を入力してください。文章の項目はすべて任意です。</p><label>日付<input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label><div class="classification-fields"><label>開始時刻 <span class="muted">（任意）</span><input name="startTime" type="time"></label><label>終了時刻 <span class="muted">（任意）</span><input name="endTime" type="time"></label></div><div class="classification-fields"><label>分野<select name="field" required></select></label><label>プロジェクト<select name="project" required></select></label></div><label id="custom-project-label" hidden>新しいプロジェクト名<input name="customProject" maxlength="80" placeholder="プロジェクト名を入力" autocomplete="off"></label><label>関連タスク（任意）<select name="taskId"><option value="">タスク指定なし</option></select></label><label id="record-outcome-wrap" hidden>作業結果<select name="outcome"><option value="continue">作業終了して継続（未完了のまま）</option><option value="done">タスク完了にする</option><option value="">指定しない</option></select><small id="record-outcome-hint" class="muted">「作業終了して継続」を選ぶと、タスクは未完了のまま今回の記録だけ保存します。</small></label><p id="record-ai-note" class="muted" hidden>AIへの依頼から確認までの待ち時間は記録しません。ここには指示作成・成果物確認など、自分が実際に作業した時間だけを入力してください。</p><label>活動名<input name="activity" list="activities" placeholder="例：記事作成、実践" maxlength="80" required autocomplete="off"></label><datalist id="activities"></datalist><label>実績時間（分）<input type="number" name="minutes" min="1" max="1440" step="1" inputmode="numeric" required></label><div class="workspace-actions"><button type="button" class="button secondary" data-record-minutes="5">5分</button><button type="button" class="button secondary" data-record-minutes="10">10分</button><button type="button" class="button secondary" data-record-minutes="15">15分</button><button type="button" class="button secondary" data-record-minutes="30">30分</button><button type="button" class="button secondary" data-record-minutes="60">60分</button></div><label>やったこと・メモ <span class="muted">（任意）</span><textarea name="note" rows="3" maxlength="2000" placeholder="今回やったこと、進めた内容など（空欄でも保存可）"></textarea></label><label>気づき・課題 <span class="muted">（任意）</span><textarea name="issues" rows="2" maxlength="1000" placeholder="作業中の気づき、詰まった点、残っている課題など"></textarea></label><label>次回やること <span class="muted">（任意）</span><textarea name="nextAction" rows="2" maxlength="1000" placeholder="次回着手するときの引き継ぎメモ（自動でタスク化されません）"></textarea></label><p id="form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="record-dialog">キャンセル</button><button class="button primary" type="submit">保存する</button></div></form></dialog><dialog id="task-completion-dialog" aria-labelledby="task-completion-heading"><div class="dialog-heading"><h2 id="task-completion-heading">時間を記録しますか？</h2></div><p class="muted">タスクは完了として保存しました。</p><p id="task-completion-title" class="task-completion-title"></p><p id="task-completion-existing" class="muted" role="status"></p><div class="dialog-actions"><button type="button" class="button secondary" id="task-record-no">いいえ</button><button type="button" class="button primary" id="task-record-yes">はい、記録する</button></div></dialog><dialog id="merge-dialog" aria-labelledby="merge-title"><div class="dialog-heading"><h2 id="merge-title">読み込む記録を確認</h2><button class="icon-button" data-close="merge-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><div id="merge-content"></div><p id="merge-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="merge-dialog">キャンセル</button><button class="button primary" id="merge-apply">統合して保存</button></div></dialog><dialog id="delete-dialog" aria-labelledby="delete-title"><div class="dialog-heading"><h2 id="delete-title">この記録を削除しますか？</h2></div><p id="delete-description"></p><p class="muted">削除済みの一覧から元に戻せます。削除状態も共有ファイルに含まれます。</p><div class="dialog-actions"><button class="button secondary" data-close="delete-dialog">キャンセル</button><button class="button danger" id="delete-apply">削除する</button></div></dialog><dialog id="life-dialog" aria-labelledby="life-title"><form id="life-form"><div class="dialog-heading"><h2 id="life-title">生活ログを記録</h2><button type="button" class="icon-button" data-close="life-dialog" aria-label="生活ログの入力を閉じる"><span data-icon="close"></span></button></div><label>日付<input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label><div class="life-form-mode"><button type="button" class="button secondary" data-life="form-mode" id="life-form-mode" aria-pressed="true">詳細入力に切り替え</button><span class="muted" id="life-form-mode-note">すべて任意</span></div><div id="life-form-tabs"></div><div id="life-form-fields"></div><p id="life-form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="life-dialog">キャンセル</button><button class="button primary" type="submit">生活ログを保存</button></div></form></dialog><dialog id="life-review-dialog" aria-labelledby="life-review-title"><h2 id="life-review-title">週間振り返り</h2><p id="life-review-date"></p><div id="life-review-fields" class="life-input-grid"></div><div class="dialog-actions"><button type="button" class="button secondary" data-close="life-review-dialog">キャンセル</button><button type="button" class="button primary" data-life="save-review">振り返りを保存</button></div></dialog><dialog id="sleep-preset-dialog" aria-labelledby="sleep-preset-title"><form id="sleep-preset-form"><div class="dialog-heading"><div><h2 id="sleep-preset-title">睡眠プリセット</h2><p class="muted">起床はその曜日の朝、就寝はその曜日の夜として保存します。水曜の夜に0:30就寝なら、水曜日の「就寝」に0:30を設定してください。</p></div><button type="button" class="icon-button" data-close="sleep-preset-dialog" aria-label="睡眠プリセットを閉じる"><span data-icon="close"></span></button></div><div class="sleep-preset-grid"><div class="sleep-preset-head"><span>曜日</span><span>起床</span><span>就寝</span></div><label><strong>日</strong><input name="wake-0" type="time" step="60"><input name="bed-0" type="time" step="60"></label><label><strong>月</strong><input name="wake-1" type="time" step="60"><input name="bed-1" type="time" step="60"></label><label><strong>火</strong><input name="wake-2" type="time" step="60"><input name="bed-2" type="time" step="60"></label><label><strong>水</strong><input name="wake-3" type="time" step="60"><input name="bed-3" type="time" step="60"></label><label><strong>木</strong><input name="wake-4" type="time" step="60"><input name="bed-4" type="time" step="60"></label><label><strong>金</strong><input name="wake-5" type="time" step="60"><input name="bed-5" type="time" step="60"></label><label><strong>土</strong><input name="wake-6" type="time" step="60"><input name="bed-6" type="time" step="60"></label></div><p id="sleep-preset-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="sleep-preset-dialog">キャンセル</button><button class="button primary" type="submit">プリセットを保存</button></div></form></dialog><dialog id="life-delete-dialog" aria-labelledby="life-delete-title"><h2 id="life-delete-title">生活ログを削除しますか？</h2><p id="life-delete-description"></p><p class="muted">履歴の「削除済みを表示」から復元できます。</p><p id="life-delete-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="life-delete-dialog">キャンセル</button><button class="button danger" id="life-delete-apply">生活ログを削除</button></div></dialog><dialog id="life-import-dialog" aria-labelledby="life-import-title"><div class="dialog-heading"><h2 id="life-import-title">生活ログの読み込みを確認</h2><button class="icon-button" data-close="life-import-dialog" aria-label="読み込み確認を閉じる"><span data-icon="close"></span></button></div><div id="life-import-content"></div><label id="life-import-unescape-label"><input id="life-import-unescape" type="checkbox"> このアプリから出力したCSV（数式保護の引用符を解除）</label><label>同じ日付で内容が異なる場合<select id="life-import-policy"><option value="keep">この端末の記録を残す（追加のみ）</option><option value="replace">読み込むファイルの内容で置き換える</option></select></label><p class="muted">置き換えると、この端末の内容や削除状態がファイルの内容に変わります。先にJSONバックアップを保存してください。</p><p id="life-import-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="life-import-dialog">キャンセル</button><button class="button primary" id="life-import-apply">取り込んで保存</button></div></dialog><dialog id="health-import-dialog" aria-labelledby="health-import-title"><div class="dialog-heading"><h2 id="health-import-title">Samsung Health歩数CSVを確認</h2><button class="icon-button" data-close="health-import-dialog" aria-label="Samsung Healthの読み込み確認を閉じる"><span data-icon="close"></span></button></div><div id="health-import-content"></div><p id="health-import-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="health-import-dialog">キャンセル</button><button class="button primary" id="health-import-apply">歩数データを取り込む</button></div></dialog><dialog id="workspace-dialog" aria-labelledby="workspace-title"><form id="workspace-form"><div class="dialog-heading"><h2 id="workspace-title">作業を追加</h2><button type="button" class="icon-button" data-close="workspace-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><div id="work-template-picker" hidden><label>テンプレート（任意）<select name="taskTemplate"><option value="">選択しない</option></select></label><button type="button" class="button secondary" data-workspace-apply-template="1">選択した内容を反映</button><small class="muted">タイトル・プロジェクト・内容・優先度・チェックリスト・見積もりを上書きします。予定日はそのままです。</small></div><label>タイトル<input name="title" maxlength="160" required placeholder="名前を入力"></label><div data-workspace-types="tasks" class="work-ai-form"><label>担当<select name="assignee"><option value="self">自分で作業</option><option value="ai">AIに依頼</option></select></label><div id="workspace-ai-settings" hidden><div class="classification-fields"><label>AIの依頼先<input name="aiService" maxlength="80" list="work-ai-services" placeholder="例：ChatGPT"></label><label>AI依頼の状況<select name="aiState"><option value="not_requested">未依頼</option><option value="requested">依頼中</option><option value="review">確認待ち</option><option value="revision">修正依頼中</option><option value="done">確認済み</option></select></label></div><datalist id="work-ai-services"><option value="ChatGPT"><option value="Codex"><option value="Gemini"><option value="Claude"><option value="Claude Code"></datalist><p class="muted">依頼・確認時刻は状態変更時に記録。依頼中の経過時間は作業時間に加算しません。</p></div></div>
+</aside><div class="workspace" inert><div class="topbar"><span>自分のペースで、積み重ねる。</span><span id="save-status" role="status">端末保存</span></div><div id="work-timer-bar" class="work-timer-bar" hidden></div><main id="main" tabindex="-1"></main><footer><a href="#share">バックアップ・共有</a> <button type="button" id="logout-button" class="button secondary">ログアウト</button></footer></div><dialog id="record-dialog" aria-labelledby="record-title"><form id="record-form"><div class="dialog-heading"><h2 id="record-title">時間を記録</h2><button type="button" class="icon-button" data-close="record-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><p class="muted">自分が実際に作業した分数を入力してください。文章の項目はすべて任意です。</p><label>日付<input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label><div class="classification-fields"><label>開始時刻 <span class="muted">（任意）</span><input name="startTime" type="time"></label><label>終了時刻 <span class="muted">（任意）</span><input name="endTime" type="time"></label></div><div class="classification-fields"><label>分野<select name="field" required></select></label><label>プロジェクト<select name="project" required></select></label></div><label id="custom-project-label" hidden>新しいプロジェクト名<input name="customProject" maxlength="80" placeholder="プロジェクト名を入力" autocomplete="off"></label><label>関連タスク（任意）<select name="taskId"><option value="">タスク指定なし</option></select></label><label id="record-outcome-wrap" hidden>作業結果<select name="outcome"><option value="continue">作業終了して継続（未完了のまま）</option><option value="done">タスク完了にする</option><option value="">指定しない</option></select><small id="record-outcome-hint" class="muted">「作業終了して継続」を選ぶと、タスクは未完了のまま今回の記録だけ保存します。</small></label><p id="record-ai-note" class="muted" hidden>AIへの依頼から確認までの待ち時間は記録しません。ここには指示作成・成果物確認など、自分が実際に作業した時間だけを入力してください。</p><label>活動名<input name="activity" list="activities" placeholder="例：記事作成、実践" maxlength="80" required autocomplete="off"></label><datalist id="activities"></datalist><label>実績時間（分）<input type="number" name="minutes" min="1" max="1440" step="1" inputmode="numeric" required></label><div class="workspace-actions"><button type="button" class="button secondary" data-record-minutes="5">5分</button><button type="button" class="button secondary" data-record-minutes="10">10分</button><button type="button" class="button secondary" data-record-minutes="15">15分</button><button type="button" class="button secondary" data-record-minutes="30">30分</button><button type="button" class="button secondary" data-record-minutes="60">60分</button></div><label>やったこと・メモ <span class="muted">（任意）</span><textarea name="note" rows="3" maxlength="2000" placeholder="今回やったこと、進めた内容など（空欄でも保存可）"></textarea></label><label>気づき・課題 <span class="muted">（任意）</span><textarea name="issues" rows="2" maxlength="1000" placeholder="作業中の気づき、詰まった点、残っている課題など"></textarea></label><label>次回やること <span class="muted">（任意）</span><textarea name="nextAction" rows="2" maxlength="1000" placeholder="次回着手するときの引き継ぎメモ（自動でタスク化されません）"></textarea></label><p id="form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="record-dialog">キャンセル</button><button class="button primary" type="submit">保存する</button></div></form></dialog><dialog id="task-completion-dialog" aria-labelledby="task-completion-heading"><div class="dialog-heading"><h2 id="task-completion-heading">時間を記録しますか？</h2></div><p class="muted">タスクは完了として保存しました。</p><p id="task-completion-title" class="task-completion-title"></p><p id="task-completion-existing" class="muted" role="status"></p><div class="dialog-actions"><button type="button" class="button secondary" id="task-record-no">いいえ</button><button type="button" class="button primary" id="task-record-yes">はい、記録する</button></div></dialog><dialog id="merge-dialog" aria-labelledby="merge-title"><div class="dialog-heading"><h2 id="merge-title">読み込む記録を確認</h2><button class="icon-button" data-close="merge-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><div id="merge-content"></div><p id="merge-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="merge-dialog">キャンセル</button><button class="button primary" id="merge-apply">統合して保存</button></div></dialog><dialog id="delete-dialog" aria-labelledby="delete-title"><div class="dialog-heading"><h2 id="delete-title">この記録を削除しますか？</h2></div><p id="delete-description"></p><p class="muted">削除済みの一覧から元に戻せます。削除状態も共有ファイルに含まれます。</p><div class="dialog-actions"><button class="button secondary" data-close="delete-dialog">キャンセル</button><button class="button danger" id="delete-apply">削除する</button></div></dialog><dialog id="life-dialog" aria-labelledby="life-title"><form id="life-form"><div class="dialog-heading"><h2 id="life-title">生活ログを記録</h2><button type="button" class="icon-button" data-close="life-dialog" aria-label="生活ログの入力を閉じる"><span data-icon="close"></span></button></div><label>日付<input name="date" type="date" min="1900-01-01" max="2200-12-31" required></label><div class="life-form-mode"><button type="button" class="button secondary" data-life="form-mode" id="life-form-mode" aria-pressed="true">詳細入力に切り替え</button><span class="muted" id="life-form-mode-note">すべて任意</span></div><div id="life-form-tabs"></div><div id="life-form-fields"></div><p id="life-form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="life-dialog">キャンセル</button><button class="button primary" type="submit">生活ログを保存</button></div></form></dialog><dialog id="life-review-dialog" aria-labelledby="life-review-title"><h2 id="life-review-title">週間振り返り</h2><p id="life-review-date"></p><div id="life-review-fields" class="life-input-grid"></div><div class="dialog-actions"><button type="button" class="button secondary" data-close="life-review-dialog">キャンセル</button><button type="button" class="button primary" data-life="save-review">振り返りを保存</button></div></dialog><dialog id="sleep-preset-dialog" aria-labelledby="sleep-preset-title"><form id="sleep-preset-form"><div class="dialog-heading"><div><h2 id="sleep-preset-title">睡眠プリセット</h2><p class="muted">起床はその曜日の朝、就寝はその曜日の夜として保存します。水曜の夜に0:30就寝なら、水曜日の「就寝」に0:30を設定してください。</p></div><button type="button" class="icon-button" data-close="sleep-preset-dialog" aria-label="睡眠プリセットを閉じる"><span data-icon="close"></span></button></div><div class="sleep-preset-grid"><div class="sleep-preset-head"><span>曜日</span><span>起床</span><span>就寝</span></div><label><strong>日</strong><input name="wake-0" type="time" step="60"><input name="bed-0" type="time" step="60"></label><label><strong>月</strong><input name="wake-1" type="time" step="60"><input name="bed-1" type="time" step="60"></label><label><strong>火</strong><input name="wake-2" type="time" step="60"><input name="bed-2" type="time" step="60"></label><label><strong>水</strong><input name="wake-3" type="time" step="60"><input name="bed-3" type="time" step="60"></label><label><strong>木</strong><input name="wake-4" type="time" step="60"><input name="bed-4" type="time" step="60"></label><label><strong>金</strong><input name="wake-5" type="time" step="60"><input name="bed-5" type="time" step="60"></label><label><strong>土</strong><input name="wake-6" type="time" step="60"><input name="bed-6" type="time" step="60"></label></div><p id="sleep-preset-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="sleep-preset-dialog">キャンセル</button><button class="button primary" type="submit">プリセットを保存</button></div></form></dialog><dialog id="life-delete-dialog" aria-labelledby="life-delete-title"><h2 id="life-delete-title">生活ログを削除しますか？</h2><p id="life-delete-description"></p><p class="muted">履歴の「削除済みを表示」から復元できます。</p><p id="life-delete-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="life-delete-dialog">キャンセル</button><button class="button danger" id="life-delete-apply">生活ログを削除</button></div></dialog><dialog id="life-import-dialog" aria-labelledby="life-import-title"><div class="dialog-heading"><h2 id="life-import-title">生活ログの読み込みを確認</h2><button class="icon-button" data-close="life-import-dialog" aria-label="読み込み確認を閉じる"><span data-icon="close"></span></button></div><div id="life-import-content"></div><label id="life-import-unescape-label"><input id="life-import-unescape" type="checkbox"> このアプリから出力したCSV（数式保護の引用符を解除）</label><label>同じ日付で内容が異なる場合<select id="life-import-policy"><option value="keep">この端末の記録を残す（追加のみ）</option><option value="replace">読み込むファイルの内容で置き換える</option></select></label><p class="muted">置き換えると、この端末の内容や削除状態がファイルの内容に変わります。先にJSONバックアップを保存してください。</p><p id="life-import-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="life-import-dialog">キャンセル</button><button class="button primary" id="life-import-apply">取り込んで保存</button></div></dialog><dialog id="health-import-dialog" aria-labelledby="health-import-title"><div class="dialog-heading"><h2 id="health-import-title">Samsung Health歩数CSVを確認</h2><button class="icon-button" data-close="health-import-dialog" aria-label="Samsung Healthの読み込み確認を閉じる"><span data-icon="close"></span></button></div><div id="health-import-content"></div><p id="health-import-error" class="error" role="alert"></p><div class="dialog-actions"><button class="button secondary" data-close="health-import-dialog">キャンセル</button><button class="button primary" id="health-import-apply">歩数データを取り込む</button></div></dialog><dialog id="quick-task" aria-labelledby="qt-heading">
+  <form id="qt-form" novalidate>
+    <div class="dialog-heading"><h2 id="qt-heading">タスクを追加</h2><button type="button" class="icon-button" aria-label="閉じる" data-close>×</button></div>
+    <div id="qt-result" hidden><span role="status"></span> <button type="button" class="text-button">編集</button></div>
+    <input name="line" aria-label="タスク名" placeholder="例：記事を書く 明日 30分" autocomplete="off" enterkeyhint="done" autofocus>
+    <div id="qt-preview" aria-live="polite"></div>
+    <label id="qt-toggle" hidden><input type="checkbox" name="literal"> 全文をタスク名にする</label>
+    <div id="qt-days" role="group" aria-label="作業予定日">
+      <button type="button">今日</button><button type="button">明日</button><button type="button">日付未定</button><button type="button">日付指定</button>
+    </div>
+    <input type="date" name="date" aria-label="作業予定日" hidden>
+    <div id="qt-fields">
+      <label>プロジェクト<select name="project"></select></label>
+      <label>見積もり<select name="estimate"><option value="">未設定</option></select></label>
+    </div>
+    <input type="number" name="custom" aria-label="見積もり（分）" placeholder="1〜1440分" min="1" max="1440" inputmode="numeric" hidden>
+    <div role="alert" id="qt-error"></div>
+    <div id="qt-actions"><button type="button" class="text-button" id="qt-detail">詳細入力へ</button>
+      <button type="button" class="button secondary" data-close>閉じる</button><button class="button primary" type="submit">登録</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="workspace-dialog" aria-labelledby="workspace-title"><form id="workspace-form"><div class="dialog-heading"><h2 id="workspace-title">作業を追加</h2><button type="button" class="icon-button" data-close="workspace-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><div id="work-template-picker" hidden><label>テンプレート（任意）<select name="taskTemplate"><option value="">選択しない</option></select></label><button type="button" class="button secondary" data-workspace-apply-template="1">選択した内容を反映</button><small class="muted">タイトル・プロジェクト・内容・優先度・チェックリスト・見積もりを上書きします。予定日はそのままです。</small></div><label>タイトル<input name="title" maxlength="160" required placeholder="名前を入力"></label><div data-workspace-types="tasks" class="work-ai-form"><label>担当<select name="assignee"><option value="self">自分で作業</option><option value="ai">AIに依頼</option></select></label><div id="workspace-ai-settings" hidden><div class="classification-fields"><label>AIの依頼先<input name="aiService" maxlength="80" list="work-ai-services" placeholder="例：ChatGPT"></label><label>AI依頼の状況<select name="aiState"><option value="not_requested">未依頼</option><option value="requested">依頼中</option><option value="review">確認待ち</option><option value="revision">修正依頼中</option><option value="done">確認済み</option></select></label></div><datalist id="work-ai-services"><option value="ChatGPT"><option value="Codex"><option value="Gemini"><option value="Claude"><option value="Claude Code"></datalist><p class="muted">依頼・確認時刻は状態変更時に記録。依頼中の経過時間は作業時間に加算しません。</p></div></div>
 <label id="workspace-review-date" data-workspace-types="tasks">確認目安（任意・作業期限ではありません）<input name="reviewDate" type="date"></label>
 <label data-workspace-types="tasks,notes,prompts,templates">プロジェクト<select name="project" id="workspace-project-name"></select></label><label data-workspace-types="tasks">作業予定日（任意・ルーチンでは選択曜日以降に調整）<input name="due" type="date"></label>
 <label data-workspace-types="tasks,templates">自分の作業見積もり（分・任意）<input name="estimateMinutes" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="例：30"><small class="muted">AIタスクでは、指示作成や成果物確認に使う自分の時間を入力します。</small></label><div data-workspace-types="tasks,templates"><div class="workspace-actions"><button type="button" class="button secondary" data-estimate-preset="15">15分</button><button type="button" class="button secondary" data-estimate-preset="30">30分</button><button type="button" class="button secondary" data-estimate-preset="60">60分</button></div></div>
@@ -2814,6 +2859,28 @@ function buildJarvisPrompt({type='next_action',project='',task=null,period='',to
   ].filter((line,idx,arr)=>!(line===''&&arr[idx-1]==='')).join('\n').trim();
 }
 
+// Only consume complete, trailing tokens. Preserve spelling inside the title.
+function parseQuickTask(raw,literal=false){
+  if (/[\r\n]/.test(raw)) throw Error('1件ずつ貼り付けてください。');
+  let title=raw.trim(),day,minutes;
+  while(!literal && title){
+    const token=title.match(/\S+$/u)[0];
+    const duration=token.normalize('NFKC').match(/^([+-]?\d+(?:\.\d+)?)(分|時間)$/);
+    if(['今日','明日','未定','日付未定'].includes(token)){
+      if(day)throw Error('日付は1つだけ指定してください。');
+      day=token==='未定'?'日付未定':token;
+    }else if(duration){
+      if(minutes!==undefined)throw Error('見積もりは1つだけ指定してください。');
+      minutes=Number(duration[1])*(duration[2]==='時間'?60:1);
+      if(!/^\d+$/.test(duration[1])||minutes<1||minutes>1440)
+        throw Error('見積もりは整数で1〜1440分の範囲にしてください。');
+    }else break;
+    title=title.slice(0,-token.length).trimEnd();
+  }
+  if(title.length>160)throw Error('タスク名は160文字以内にしてください。');
+  return {title,day,minutes};
+}
+
 const CLOUD_KEYS=[KEY,LIFE_KEY,SAMSUNG_HEALTH_KEY,SLEEP_PRESET_KEY,WORKSPACE_KEY,'toki-input-defaults-v2'];
 const CLOUD_MARKER='toki-cloud-state-v1';
 function validateCloudData(data){
@@ -3172,7 +3239,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         <select id="workspace-range" aria-label="表示範囲">${options(ranges,taskFocus)}</select>
         <select id="workspace-status-filter" aria-label="タスクの状態">${options(states,taskView)}</select>
         <button class="text-button" data-task-options="1" aria-expanded="${taskOptionsOpen}">検索</button>
-        <button class="button primary" aria-label="タスク追加" data-workspace-new="tasks">＋</button></header>
+        <button class="button primary" data-quick-task="tasks" aria-label="タスク追加" data-workspace-new="tasks">＋</button></header>
       ${error?`<p class="notice" role="alert">${esc(error)}</p>`:''}
       ${filter||search||taskSort!=='default'?`<small>${[filter,search,taskSort==='default'?'':'並び替え中'].filter(Boolean).map(esc).join(' ・ ')}</small>`:''}
       ${taskOptionsOpen?`<div class="task-options"><label>タスク検索<input type="search" id="workspace-search" value="${esc(search)}"></label><label>プロジェクト<select id="workspace-project-filter"><option value="">すべて</option>${[...new Set([...names(),...(filter?[filter]:[])])].map(n=>`<option value="${esc(n)}" ${filter===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label>グループ内の並び順<select id="workspace-task-sort">${[['default','標準（進行・優先度順）'],['name','タスク名順'],['priority','優先度順'],['estimate','見積もりが短い順']].map(([key,label])=>`<option value="${key}" ${taskSort===key?'selected':''}>${label}</option>`).join('')}</select></label><button type="button" class="button secondary work-filter-clear" data-workspace-task-clear="1">クリア</button></div>`:''}
@@ -3196,7 +3263,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     const history=()=>`<section class="panel">${reviewHistory(selectedProject)}<h3>最近の作業記録</h3><button class="text-button" data-workspace-record-project="${esc(selectedProject)}">時間を記録</button>${recordHistory(timeEntries(selectedProject))}${group('完了済みの履歴',done)}</section>`;
     const content=projectTab==='resources'?detailProject(selectedProject):projectTab==='history'?history():`<section class="panel work-project-tasks">${work||'<p>未完了タスクはありません。</p>'}</section>`;
     return `<div class="project-page"><header class="compact-controls"><h1>プロジェクト</h1><select id="project-switch" aria-label="プロジェクトを選択">${projectNames.map(n=>`<option ${n===selectedProject?'selected':''}>${esc(n)}</option>`).join('')}</select>
-      ${selectedProject?`<button class="button primary" data-workspace-new-task="${esc(selectedProject)}">＋タスク</button>`:''}</header>
+      ${selectedProject?`<button class="button primary" data-quick-task="project" data-workspace-new-task="${esc(selectedProject)}">＋タスク</button>`:''}</header>
       ${error?`<p class="notice" role="alert">${esc(error)}</p>`:''}
       <div class="work-project-layout project-columns"><nav class="panel work-project-nav ${projectSettingsOpen?'settings-open':''}" aria-label="プロジェクト一覧"><h2>プロジェクト一覧</h2>${projectNames.map(n=>`<button type="button" class="work-project-choice ${selectedProject===n?'selected':''}" data-workspace-select-project="${esc(n)}" aria-pressed="${selectedProject===n}"><span>${esc(n)}</span><small>${projectStats.get(n).total?projectStats.get(n).percent+'%':'—'}</small></button>`).join('')||'<p class="muted">表示中のプロジェクトはありません。</p>'}
         <button type="button" class="work-project-settings-toggle" data-workspace-manage-projects="1" aria-expanded="${projectSettingsOpen}">表示設定（非表示 ${hiddenNames.length}件）${projectSettingsOpen?' ▲':' ▼'}</button>
@@ -3306,7 +3373,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         </div>`;
       });
       return `<section class="panel home-card home-doing" aria-label="今日のタスク">
-        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><button type="button" class="button primary" data-workspace-new-dated-task="today">＋ 今日のタスク</button><a class="text-button" href="#tasks">タスク管理</a></div>
+        <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><button type="button" class="button primary" data-quick-task="home" data-workspace-new-dated-task="today">＋ 今日のタスク</button><a class="text-button" href="#tasks">タスク管理</a></div>
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
         <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
@@ -3421,6 +3488,98 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     return `<header class="page-heading"><div><h1>タスクテンプレート</h1><p>何度も使う作業内容とチェックリストを保存します。テンプレートからタスクを追加しても、元のテンプレートは残ります。</p></div><button type="button" class="button primary" data-workspace-new="templates">${icon('plus')}テンプレート作成</button></header>
       <p class="muted work-help">使い方：①テンプレートを登録 → ②「この内容でタスク作成」 → ③期限を設定して保存。ルーチンも設定できます。</p>
       <div class="workspace-cards">${[...value.templates].reverse().map(t=>`<section class="panel workspace-memo"><div class="panel-heading"><h2>${esc(t.title)}</h2><div class="workspace-inline"><button type="button" class="icon-button" data-workspace-edit="templates:${esc(t.id)}" aria-label="編集">${icon('edit')}</button><button type="button" class="icon-button" data-workspace-delete="templates:${esc(t.id)}" aria-label="削除">${icon('trash')}</button></div></div><div class="workspace-meta">${esc(t.project||'未分類')} ・ チェック項目 ${t.steps.length}件</div>${t.detail?`<p class="workspace-body">${clean(t.detail)}</p>`:''}${t.steps.length?`<ul class="work-template-steps">${t.steps.map(s=>`<li>${esc(s.text)}</li>`).join('')}</ul>`:''}<div class="workspace-actions"><button type="button" class="button primary" data-workspace-use-template="${esc(t.id)}">この内容でタスク作成</button></div></section>`).join('')||'<section class="panel"><p class="muted">テンプレートはまだありません。よく使う作業を登録してください。</p></section>'}</div>`;
+  }
+  function quickTask(source,project){
+    const dialog=document.querySelector('#quick-task'),form=dialog.querySelector('form');
+    const {line,literal,estimate,custom,date}=form.elements;
+    const result=form.querySelector('#qt-result'),warning=form.querySelector('#qt-error');
+    const preview=form.querySelector('#qt-preview'),days=[...form.querySelectorAll('#qt-days button')];
+    const fallback=source==='home'?'今日':'日付未定';
+    const presets=[5,10,15,30,45,60,90,120];
+    let manualDay,manualTime,composing=false,saving=false;
+    estimate.options.length=1;
+    for(const n of presets)estimate.add(new Option(n+'分',n));
+    estimate.add(new Option('その他','custom'));
+    form.elements.project.innerHTML=projectOptions(project);
+
+    function draft(){
+      const parsed=parseQuickTask(line.value,literal.checked);
+      const day=manualDay??parsed.day??fallback;
+      const today=localDate();
+      const due=day==='今日'?today:day==='明日'?makeDay(today,1):day==='日付指定'?date.value:'';
+      const minutes=manualTime===undefined?parsed.minutes??null:
+        manualTime==='custom'?Number(custom.value):Number(manualTime)||null;
+      return {title:parsed.title,day,due,estimateMinutes:minutes,project:form.elements.project.value};
+    }
+    function refresh(){
+      warning.textContent='';
+      form.querySelector('#qt-toggle').hidden=!line.value.trim()&&!literal.checked;
+      try{
+        const task=draft();
+        preview.textContent=task.title?'登録名　'+task.title+'　／　'+(task.due||task.day):'';
+        days.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===task.day)));
+        date.hidden=task.day!=='日付指定';
+        if(manualTime===undefined){
+          const n=task.estimateMinutes;
+          estimate.value=n===null?'':presets.includes(n)?String(n):'custom';
+          custom.value=n??'';
+        }
+        custom.hidden=estimate.value!=='custom';
+      }catch(e){preview.textContent='';warning.textContent=e.message;}
+    }
+    function reset(){
+      form.reset();
+      manualDay=manualTime=undefined;
+      form.elements.project.value=project;
+      refresh();
+      line.focus();
+    }
+    function commit(detail){
+      if(saving||composing)return;
+      saving=true;
+      try{
+        const {day,...task}=draft();
+        if(day==='日付指定'&&!task.due)throw Error('作業予定日を選択してください。');
+        const n=task.estimateMinutes;
+        if(n!==null&&(!Number.isInteger(n)||n<1||n>1440))throw Error('見積もりは1〜1440分で指定してください。');
+        if(detail){dialog.close();open('tasks','',task);return;}
+        if(!task.title)throw Error('タスク名を入力してください。');
+        const next=workspaceChange(value,'tasks',{...task,status:'todo',priority:'normal',assignee:'self'},'',uid);
+        const id=next.tasks.at(-1).id;
+        save(next);
+        result.querySelector('span').textContent='端末に保存しました。 '+task.title+'（'+(task.due||'日付未定')+'）';
+        result.querySelector('button').onclick=()=>{
+          if(!visibleTask(id)){warning.textContent='タスクが見つかりません。';return;}
+          dialog.close();open('tasks',id);
+        };
+        result.hidden=false;
+        reset();
+      }catch(e){warning.textContent=e.message;}
+      finally{saving=false;}
+    }
+    form.oninput=event=>{
+      if(event.target===estimate)manualTime=estimate.value;
+      refresh();
+    };
+    for(const b of days)b.onclick=()=>{manualDay=b.textContent;refresh();};
+    for(const b of form.querySelectorAll('[data-close]'))b.onclick=()=>dialog.close();
+    form.querySelector('#qt-detail').onclick=()=>commit(true);
+    line.onpaste=event=>{
+      if(/[\r\n]/.test(event.clipboardData.getData('text'))){
+        event.preventDefault();warning.textContent='1件ずつ貼り付けてください。';
+      }
+    };
+    const events=new AbortController();
+    dialog.addEventListener('close',()=>events.abort(),{once:true});
+    line.addEventListener('compositionstart',()=>{composing=true;},{signal:events.signal});
+    line.addEventListener('compositionend',()=>{composing=false;refresh();},{signal:events.signal});
+    line.onkeydown=event=>{
+      if(event.key==='Enter'&&(event.repeat||event.isComposing||composing||event.keyCode===229))event.preventDefault();
+    };
+    form.onsubmit=event=>{event.preventDefault();event.stopPropagation();commit(false);};
+    result.hidden=true;
+    dialog.showModal();
+    reset();
   }
   function open(type,id='',prefill=null){
     const item=prefill||value[type].find(x=>x.id===id),dialog=document.querySelector('#workspace-dialog'),f=document.querySelector('#workspace-form');
@@ -3564,6 +3723,11 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
   }
   function click(button){
     try{
+      if(button.dataset.quickTask){
+        const source=button.dataset.quickTask;
+        quickTask(source,source==='project'?button.dataset.workspaceNewTask:source==='tasks'?filter:'');
+        return true;
+      }
       if(button.dataset.estimatePreset){
         document.querySelector('#workspace-form').elements.estimateMinutes.value=button.dataset.estimatePreset;
         updateEndSuggestion();return true;
