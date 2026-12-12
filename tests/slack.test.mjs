@@ -87,7 +87,7 @@ test('approved text is sent only to the fixed destination as plain text and prov
   const body={day,text,confirmed:true,destination,channel:'#other',url:'https://other.test'};
   const mock=t.mock.method(globalThis,'fetch',async(target,init)=>{
     assert.equal(target,env.SLACK_WEBHOOK_URL);
-    assert.equal(init.redirect,'error');
+    assert.equal(init.redirect,'manual');
     const payload=JSON.parse(init.body);
     assert.equal(payload.blocks[0].text.type,'plain_text');
     assert.equal(payload.blocks[0].text.text,text);
@@ -102,6 +102,20 @@ test('approved text is sent only to the fixed destination as plain text and prov
   assert.equal(failure.status,502);
   assert.doesNotMatch(await failure.text(),/placeholder|hooks.slack/);
 });
+test('webhook redirects are rejected without forwarding the report or revealing the new URL',async t=>{
+  const {env,ws,records}=fixture();
+  const {destination}=await (await preview(env)).json();
+  const body={day,text:slackDailyText(ws,records,day),confirmed:true,destination};
+  const mock=t.mock.method(globalThis,'fetch',async()=>Response.redirect('https://other.test/private',307));
+  const res=await post(env,body);
+  assert.equal(res.status,502);
+  const {error}=await res.json();
+  assert.match(error,/転送/);
+  assert.doesNotMatch(error,/other.test|private|hooks.slack/);
+  assert.equal(mock.mock.calls.length,1);
+  assert.equal(mock.mock.calls[0].arguments[1].redirect,'manual');
+});
+
 test('forged, stale, wrong-user and wrong-workspace requests never touch D1',async()=>{
   const {env,queries}=fixture();
   for(const opts of [{suffix:'&text=x'},{offset:-310},{offset:310},{form:{user_id:'UOTHER'}},{form:{team_id:'TOTHER'}},{form:{command:'/other'}}]){

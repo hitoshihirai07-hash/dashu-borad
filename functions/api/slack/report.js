@@ -26,8 +26,10 @@ export async function onRequest({request,env}){
     return fail('日報の日付と内容を確認してください。',400);
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
   try{
-    const result=await fetch(url,{method:'POST',redirect:'error',signal:controller.signal,
+    // workerd only supports manual or follow. Keep reports on the configured webhook.
+    const result=await fetch(url,{method:'POST',redirect:'manual',signal:controller.signal,
       headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(slackMessage(body.text))});
+    if(result.status>=300&&result.status<400)return fail('転送先への送信を停止しました。SlackのWebhook URLを確認してください。',502);
     if(result.status===429)return fail('送信回数の上限です。しばらく待ってください。',429);
     if(!result.ok||(await result.text()).trim()!=='ok')return fail('Slackが送信を受け付けませんでした。送信先を確認してください。',502);
     return slackJson({ok:true});
