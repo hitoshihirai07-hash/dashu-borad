@@ -94,6 +94,8 @@ function withPlanner(w,check){
 test('only overlapping personal tasks and events share space, with separate actions and untimed items',()=>{
   const date='2026-11-08';
   let w=add(base(),'events',{title:'打ち合わせ',date,time:'09:30',endTime:'10:15'});
+  // A pre-07:00 AI request extends the time axis. Keep this fixture at local noon in every zone.
+  w.tasks[1].aiRequestedAt=new Date(date+'T12:00:00').toISOString();
   const meeting=w.events.at(-1);
   w=add(w,'events',{title:'提出日',date,allDay:true});
   w=add(w,'tasks',{title:'次の準備',due:date,priority:'normal',status:'todo'});
