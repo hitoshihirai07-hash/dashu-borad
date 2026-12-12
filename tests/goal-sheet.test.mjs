@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import {planGoals} from '../src/goal-sheet.js';
+import {planGoals,registerGoalProjects} from '../src/goal-sheet.js';
 import {workspaceFresh,workspaceChange,workspaceValidate,buildWorkspaceRequest,buildJarvisPrompt} from '../src/workspace-model.js';
 import {onRequest} from '../functions/api/notion/backlog.js';
 
@@ -14,6 +14,7 @@ const plan=(rows,out=false,s=state)=>planGoals(s,['A'],rows,new Map(),out);
 test('only ID-backed visible projects can be added, including initial goals',async()=>{
   const p=await planGoals(state,['A','B'],[],new Map(),true);
   assert.deepEqual(p.changes,[{id:'001',name:'A',goal:'初期',done:'公開',row:0}]);
+  assert.deepEqual(p.registerable,['B']);
   assert.match(p.issues[0],/IDなし/);
   for(const out of [true,false]){
     const hidden=await plan([row],out,{...state,hiddenProjects:['A']});
@@ -25,6 +26,28 @@ test('only ID-backed visible projects can be added, including initial goals',asy
       assert.equal(bad.changes.length+bad.candidates.length,0);
     }
   }
+});
+test('name-only visible projects can be registered with IDs and synced, excluding hidden, 未分類, and sheet collisions',async()=>{
+  const s={...state,hiddenProjects:['隠した案件']};
+  const sheetRows=[{id:'other-id',name:'シート既存',row:2,goal:'',done:'',status:'検討中',invalid:false}];
+  const planned=await planGoals(s,['A','PlayerLens','ときの記録','未分類','隠した案件','シート既存'],sheetRows,new Map(),true);
+  assert.deepEqual(planned.registerable,['PlayerLens','ときの記録']);
+  assert.equal(planned.excluded,2);
+  let seq=10;
+  const {state:registered,created}=registerGoalProjects(s,planned.registerable,()=>'p-'+(++seq));
+  assert.deepEqual(created.map(p=>({id:p.id,title:p.title})),[{id:'p-11',title:'PlayerLens'},{id:'p-12',title:'ときの記録'}]);
+  assert.throws(()=>registerGoalProjects(registered,['PlayerLens'],()=>'p-99'),/登録済み/);
+  assert.throws(()=>registerGoalProjects(registered,['未分類'],()=>'p-99'),/登録できない/);
+  const {grid,call}=fakeGas();
+  const read0=call({action:'goalRead'});
+  const addChanges=created.map(p=>({id:p.id,name:p.title,goal:p.goal,done:p.doneCriteria,row:0}));
+  const synced=call({action:'goalSync',version:read0.version,changes:addChanges});
+  assert.equal(grid.length,3);
+  assert.deepEqual(grid[1].slice(0,2),['p-11','PlayerLens']);
+  assert.deepEqual(grid[2].slice(0,2),['p-12','ときの記録']);
+  const afterPlan=await planGoals(registered,['A','PlayerLens','ときの記録','未分類','隠した案件'],synced.rows,new Map(),true);
+  assert.deepEqual(afterPlan.registerable,[]);
+  assert.equal(afterPlan.same,2);
 });
 test('confirmed goals preserve blank criteria, flag divergence and feed both prompts',async()=>{
   for(const r of [{...row,status:'検討中'},{...row,goal:'  '},{...row,goal:'初期'},{...row,done:'a'.repeat(1601)}])

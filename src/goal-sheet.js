@@ -1,3 +1,5 @@
+import {workspaceChange} from './workspace-model.js';
+
 // Only opaque fingerprints and the last successful operation are kept on this device.
 const historyKey='toki-goal-sheet-v1';
 async function fingerprint(project){
@@ -6,15 +8,36 @@ async function fingerprint(project){
   return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
 }
 
+export function registerGoalProjects(state,titles,makeId){
+  let next=state;
+  const created=[],seen=new Set();
+  for(const raw of titles){
+    const name=typeof raw==='string'?raw:'';
+    if(!name.trim()||name!==name.trim()||name.length>160||name==='未分類'||seen.has(name))
+      throw Error('登録できないプロジェクト名が含まれています。');
+    if(next.projects.some(p=>p.title===name))
+      throw Error('すでにIDが登録済みのプロジェクトが含まれています。再取得してください。');
+    seen.add(name);
+    next=workspaceChange(next,'projects',{title:name,project:''},'',makeId);
+    const added=next.projects.at(-1);
+    if(!added||added.title!==name)throw Error('プロジェクトの登録に失敗しました。');
+    created.push(added);
+  }
+  return {state:next,created};
+}
+
 export async function planGoals(state,names,rows,history,exporting){
-  const issues=[],changes=[],candidates=[],matched=[];
+  const issues=[],changes=[],candidates=[],matched=[],registerable=[];
   let excluded=0,same=0;
   const projects=state.projects;
   const hidden=new Set(state.hiddenProjects);
   const unknown=names.filter(name=>!projects.some(p=>p.title===name));
   for(const name of unknown){
-    if(!hidden.has(name))issues.push(name+'：名称のみ（IDなし）');
-    else excluded++;
+    if(hidden.has(name)||name==='未分類'){excluded++;continue;}
+    if(name.trim()&&name===name.trim()&&name.length<=160&&!rows.some(r=>r.name.trim()===name)){
+      registerable.push(name);
+    }
+    issues.push(name+'：名称のみ（IDなし）');
   }
   const blocked=new Set();
   for(const r of rows){
@@ -59,10 +82,10 @@ export async function planGoals(state,names,rows,history,exporting){
     const conflict=base?base!==await fingerprint(p):Boolean(goal||done);
     candidates.push({p,patch,conflict});
   }
-  return {changes,candidates,matched,issues,excluded,same};
+  return {changes,candidates,matched,issues,excluded,same,registerable};
 }
 
-export function showGoalSheet({get,names,save,storage,key,esc,isCurrent}){
+export function showGoalSheet({get,names,save,storage,key,esc,isCurrent,uid}){
   const dialog=document.querySelector('#goal-sheet');
   const summary=dialog.querySelector('[role=status]'),body=dialog.querySelector('section');
   const buttons=dialog.querySelectorAll('[data-direction]');
@@ -101,13 +124,11 @@ export function showGoalSheet({get,names,save,storage,key,esc,isCurrent}){
     if(!isCurrent())stale();
     const {rows,version}=await api('goalRead');
     const plan=await planGoals(state,names(),rows,history,exporting);
-    const {changes,candidates,matched,issues,excluded,same}=plan;
+    const {changes,candidates,matched,issues,excluded,same,registerable}=plan;
     check();
     const details=issues.map(i=>'<p>'+esc(i)+'</p>').join('');
     const added=changes.filter(c=>!c.row).length;
-    async function finish(updated,skipped=0){
-      body.innerHTML=details;
-      summary.textContent='新規追加 '+added+'件 ／ 更新 '+updated+'件 ／ 変更なし '+same+'件 ／ 対象外 '+(excluded+skipped)+'件 ／ 要確認・エラー '+issues.length+'件';
+    async function saveHistory(){
       const at=new Date().toLocaleString('ja-JP');
       last.textContent='最終同期（この端末） '+at;
       try{
@@ -115,13 +136,53 @@ export function showGoalSheet({get,names,save,storage,key,esc,isCurrent}){
         storage.setItem(historyKey,JSON.stringify({at,hashes:[...history]}));
       }catch{summary.textContent+='（端末に同期履歴を保存できませんでした）';}
     }
+    async function finish(updated,skipped=0){
+      body.innerHTML=details;
+      summary.textContent='新規追加 '+added+'件 ／ 更新 '+updated+'件 ／ 変更なし '+same+'件 ／ 対象外 '+(excluded+skipped)+'件 ／ 要確認・エラー '+issues.length+'件';
+      await saveHistory();
+    }
     if(exporting){
+      let currentVersion=version;
+      const updatedCount=changes.length-added;
       if(changes.length){
-        const after=await api('goalSync',{changes,version});
+        const after=await api('goalSync',{changes,version:currentVersion});
         if(changes.some(c=>after.rows.filter(r=>r.id===c.id&&r.name===c.name).length!==1))stale();
         check();
+        currentVersion=after.version;
       }
-      return finish(changes.length-added);
+      if(!registerable.length||!uid)return finish(updatedCount);
+      await saveHistory();
+      const regSet=new Set(registerable.map(n=>n+'：名称のみ（IDなし）'));
+      const otherIssues=issues.filter(i=>!regSet.has(i));
+      const otherDetails=otherIssues.map(i=>'<p>'+esc(i)+'</p>').join('');
+      const baseNote=changes.length?'（登録済み '+changes.length+'件は同期済み）':'';
+      summary.textContent='新規追加 '+added+'件 ／ 更新 '+updatedCount+'件 ／ 変更なし '+same+'件 ／ 対象外 '+excluded+'件 ／ ID未登録 '+registerable.length+'件 ／ 要確認・エラー '+otherIssues.length+'件'+baseNote;
+      body.innerHTML='<article><p>以下のプロジェクトは名称のみ（IDなし）のため未同期です。目標管理に含める項目を選んでIDを付与し、シートへ追加できます。</p>'+
+        registerable.map((name,i)=>'<label><input type="checkbox" value="'+i+'" checked> '+esc(name)+'</label>').join('')+
+        '</article><button class="button primary" type="button">選択したプロジェクトにIDを付与してシートへ追加</button>'+otherDetails;
+      body.querySelector('button').onclick=()=>{
+        const picked=[...body.querySelectorAll('input:checked')].map(el=>registerable[Number(el.value)]);
+        if(!picked.length){summary.textContent='追加するプロジェクトを選択してください。';return;}
+        if(!confirm(picked.length+'件のプロジェクトにIDを付与し、スプレッドシートへ追加します。よろしいですか？'))return;
+        run(async()=>{
+          check();
+          const latest=await api('goalRead');
+          if(latest.version!==currentVersion)stale();
+          if(picked.some(name=>latest.rows.some(r=>r.name.trim()===name)))stale();
+          check();
+          const {state:nextState,created}=registerGoalProjects(state,picked,uid);
+          const addChanges=created.map(p=>({id:p.id,name:p.title,goal:p.goal,done:p.doneCriteria,row:0}));
+          save(nextState);
+          if(!dialog.open||!isCurrent())stale();
+          const after=await api('goalSync',{changes:addChanges,version:latest.version});
+          if(addChanges.some(c=>after.rows.filter(r=>r.id===c.id&&r.name===c.name).length!==1))stale();
+          matched.push(...created);
+          body.innerHTML=otherDetails;
+          summary.textContent='新規追加 '+(added+created.length)+'件 ／ 更新 '+updatedCount+'件 ／ 変更なし '+same+'件 ／ 対象外 '+(excluded+(registerable.length-created.length))+'件 ／ 要確認・エラー '+otherIssues.length+'件（ID付与分は通常の同期でクラウドにも保存してください）';
+          await saveHistory();
+        });
+      };
+      return;
     }
     if(!candidates.length)return finish(0);
     const conflicts=candidates.filter(c=>c.conflict).length;

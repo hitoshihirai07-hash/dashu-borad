@@ -745,7 +745,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     try{
       if(button.dataset.goalSheet){
         if(error)throw Error(error);
-        showGoalSheet({get:()=>value,names:allNames,save,storage,key:WORKSPACE_KEY,esc,
+        showGoalSheet({get:()=>value,names:allNames,save,storage,key:WORKSPACE_KEY,esc,uid,
           isCurrent:()=>{
             const raw=storage.getItem(WORKSPACE_KEY);
             return !error&&savedSnapshot===JSON.stringify(raw?workspaceValidate(JSON.parse(raw)):workspaceFresh());
