@@ -532,7 +532,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         ${hasUntimed?`<div class="work-planner-undated-label">終日・<br>時刻未設定</div>${lanes.map(([lane,label])=>`<section class="work-planner-undated" data-lane="${lane}" aria-label="${label}（終日・時刻未設定）">${untimed[lane].map(item=>marker(item)).join('')}</section>`).join('')}`:''}
       </div>
       <section><h3>この日の作業記録</h3>${otherRecords.length?`<ul>${recordRows(otherRecords)}</ul>`:''}<button type="button" class="button secondary" data-planner-date="${day}">タスクなしで記録</button></section>
-      <div class="workspace-actions work-planner-add"><button type="button" class="button secondary" data-workspace-new-dated-task="${esc(day)}">＋タスク</button><button type="button" class="button secondary" data-workspace-new-event="${esc(day)}">＋予定</button><button type="button" class="button secondary" data-workspace-new-ai-task="${esc(day)}">＋AIに依頼</button></div>
+      <div class="workspace-actions work-planner-add"><button type="button" class="button secondary" data-workspace-new-dated-task="${esc(day)}">＋タスク</button><button type="button" class="button secondary" data-workspace-new-event="${esc(day)}">＋予定</button><button type="button" class="button secondary" data-workspace-new-ai-task="${esc(day)}">＋AIに依頼</button>${day<=today?`<button type="button" class="button secondary" data-slack-report="${esc(day)}">Slackに日報を送信</button>`:''}</div>
       <p class="muted">時刻未設定のタスクは下段に表示。AI依頼日時はその時刻の目印で、AIが作業していた時間帯ではありません。</p></div>`;
   }
   function calendar(){

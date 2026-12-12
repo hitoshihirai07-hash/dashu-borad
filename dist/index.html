@@ -972,6 +972,13 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 #goal-sheet [role=status]{font-weight:600;margin-top:8px}
 @media(max-width:600px){.project-page .compact-controls{flex-wrap:wrap}.project-page #project-switch{min-width:0;flex:1 1 100%}}
 
+#slack-report-dialog h3{margin-top:16px}
+#slack-report-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.65;max-height:32vh;overflow:auto;padding:12px;background:#f1f8f3;border:1px solid #d9e8dd;border-radius:9px}
+#slack-report-dialog .slack-details{display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+#slack-report-dialog .slack-details input{width:auto;min-height:0;flex:none;margin:3px 0 0}
+#slack-report-dialog [data-slack-channel]{overflow-wrap:anywhere}
+#slack-report-dialog [role="status"]:empty{display:none}
+
 .notion-tabs{display:flex;gap:.5rem;margin:1rem 0}.notion-tabs .button{min-width:100px;justify-content:center}
 .notion-panel{margin:1rem 0;padding:1.2rem}.notion-panel h2{margin:0 0 .8rem}
 .notion-form{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid #dce7de;border-radius:12px;background:#f7fbf8}
@@ -1346,7 +1353,23 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 <fieldset data-workspace-types="tasks" class="work-start-guide-fields"><legend>作業の始め方（任意）</legend><p class="muted">何を使い、最初に何をするかを保存できます。AIは自動実行されません。</p><label>使用ツール<input name="workTools" maxlength="180" placeholder="例：Codex、GitHub、Notion"></label><label>作業リンク<input name="workUrl" type="url" maxlength="2048" placeholder="https://..." autocomplete="off"></label><label>最初の一手<textarea name="firstStep" maxlength="1200" rows="2" placeholder="例：現在の仕様を確認する"></textarea></label><label>完了条件<textarea name="taskDoneCriteria" maxlength="1200" rows="2" placeholder="例：修正と動作確認が完了する"></textarea></label></fieldset>
 <div class="work-repeat-settings" data-workspace-types="tasks"><label>繰り返し<select name="repeatType"><option value="none">繰り返しなし</option><option value="daily">毎日</option><option value="weekly">毎週（曜日指定）</option><option value="monthly">毎月（指定日）</option></select></label><fieldset id="workspace-weekdays" hidden><legend>実行する曜日（複数選択可）</legend><div class="work-weekday-picks"><label><input type="checkbox" name="repeatDay" value="0">日</label><label><input type="checkbox" name="repeatDay" value="1">月</label><label><input type="checkbox" name="repeatDay" value="2">火</label><label><input type="checkbox" name="repeatDay" value="3">水</label><label><input type="checkbox" name="repeatDay" value="4">木</label><label><input type="checkbox" name="repeatDay" value="5">金</label><label><input type="checkbox" name="repeatDay" value="6">土</label></div></fieldset><label id="workspace-monthday" hidden>毎月の実行日<select name="monthDay"><option value="1">1日</option><option value="2">2日</option><option value="3">3日</option><option value="4">4日</option><option value="5">5日</option><option value="6">6日</option><option value="7">7日</option><option value="8">8日</option><option value="9">9日</option><option value="10">10日</option><option value="11">11日</option><option value="12">12日</option><option value="13">13日</option><option value="14">14日</option><option value="15">15日</option><option value="16">16日</option><option value="17">17日</option><option value="18">18日</option><option value="19">19日</option><option value="20">20日</option><option value="21">21日</option><option value="22">22日</option><option value="23">23日</option><option value="24">24日</option><option value="25">25日</option><option value="26">26日</option><option value="27">27日</option><option value="28">28日</option><option value="29">29日</option><option value="30">30日</option><option value="31">31日</option></select><small>29〜31日は、該当日がない月は月末に表示されます。</small></label><p class="muted">未完了分は増えません。完了・スキップ時に次回分を作成します。</p></div>
 <label data-workspace-types="tasks,templates">作業チェックリスト（1行に1項目、最大30項目）<textarea name="steps" maxlength="6500" rows="4" placeholder="作業の確認&#10;完成物のチェック"></textarea></label>
-<label data-workspace-types="projects,tasks">メモ<textarea name="memo" maxlength="10000" rows="5" placeholder="プロジェクト・タスクのメモ"></textarea></label></div></details><p id="workspace-form-error" role="alert" class="error"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="workspace-dialog">キャンセル</button><button class="button primary" type="submit">保存</button></div></form></dialog><dialog id="work-review-dialog" aria-labelledby="work-review-title"><form id="work-review-form"><div class="dialog-heading"><h2 id="work-review-title">作業結果を記録</h2><button type="button" class="icon-button" data-close="work-review-dialog" aria-label="閉じる">×</button></div><p class="muted">結果を残すと、次のAI依頼文に自動的に引き継がれます。</p><label>プロジェクト<input name="project" readonly required></label><label>関連タスク<select name="taskId"><option value="">プロジェクト全体</option></select></label><label>実施したこと・結果<textarea name="outcome" maxlength="6000" rows="4" required placeholder="何を行い、どうなったか"></textarea></label><label>決めたこと・理由（任意）<textarea name="decisions" maxlength="4000" rows="3" placeholder="次回も守りたい方針"></textarea></label><label>問題・未解決（任意）<textarea name="issues" maxlength="4000" rows="3" placeholder="確認が必要なこと"></textarea></label><label>次の一手（任意）<input name="nextAction" maxlength="1000" placeholder="次にすること"></label><label class="work-review-check"><input type="checkbox" name="verified"> 結果を実物で確認済み</label><label class="work-review-check"><input type="checkbox" name="completeTask"> 関連タスクを完了にする</label><label class="work-review-check"><input type="checkbox" name="createNextTask"> 「次の一手」を新規タスクとして登録する（160字以内）</label><p class="muted">AIへの送信は行いません。チェックした変更だけ保存します。</p><p id="work-review-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="work-review-dialog">キャンセル</button><button type="submit" class="button primary">結果を保存</button></div></form></dialog><dialog id="quick-note-dialog" aria-labelledby="quick-note-title"><form id="quick-note-edit-form"><div class="dialog-heading"><h2 id="quick-note-title">ひとことメモを編集</h2><button class="icon-button" type="button" data-close="quick-note-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><label>メモ<textarea name="body" rows="7" maxlength="4000" required placeholder="思いついたことをそのまま書く"></textarea></label><p class="muted">保存日時とタスクとの関連は残ります。</p><p id="quick-note-form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="quick-note-dialog">キャンセル</button><button type="submit" class="button primary">変更を保存</button></div></form></dialog><input id="cloud-import-file" type="file" accept=".json,application/json" hidden><input id="health-import-file" type="file" accept=".csv,text/csv" hidden><input id="life-import-file" type="file" accept=".csv,.json,text/csv,application/json" hidden><input id="import-file" type="file" accept=".json,application/json" hidden><div id="toast" class="toast" role="status" aria-live="polite" hidden></div><noscript>このサイトを使うには、ブラウザーのJavaScriptを有効にしてください。</noscript><script>(()=>{
+<label data-workspace-types="projects,tasks">メモ<textarea name="memo" maxlength="10000" rows="5" placeholder="プロジェクト・タスクのメモ"></textarea></label></div></details><p id="workspace-form-error" role="alert" class="error"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="workspace-dialog">キャンセル</button><button class="button primary" type="submit">保存</button></div></form></dialog><dialog id="work-review-dialog" aria-labelledby="work-review-title"><form id="work-review-form"><div class="dialog-heading"><h2 id="work-review-title">作業結果を記録</h2><button type="button" class="icon-button" data-close="work-review-dialog" aria-label="閉じる">×</button></div><p class="muted">結果を残すと、次のAI依頼文に自動的に引き継がれます。</p><label>プロジェクト<input name="project" readonly required></label><label>関連タスク<select name="taskId"><option value="">プロジェクト全体</option></select></label><label>実施したこと・結果<textarea name="outcome" maxlength="6000" rows="4" required placeholder="何を行い、どうなったか"></textarea></label><label>決めたこと・理由（任意）<textarea name="decisions" maxlength="4000" rows="3" placeholder="次回も守りたい方針"></textarea></label><label>問題・未解決（任意）<textarea name="issues" maxlength="4000" rows="3" placeholder="確認が必要なこと"></textarea></label><label>次の一手（任意）<input name="nextAction" maxlength="1000" placeholder="次にすること"></label><label class="work-review-check"><input type="checkbox" name="verified"> 結果を実物で確認済み</label><label class="work-review-check"><input type="checkbox" name="completeTask"> 関連タスクを完了にする</label><label class="work-review-check"><input type="checkbox" name="createNextTask"> 「次の一手」を新規タスクとして登録する（160字以内）</label><p class="muted">AIへの送信は行いません。チェックした変更だけ保存します。</p><p id="work-review-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="work-review-dialog">キャンセル</button><button type="submit" class="button primary">結果を保存</button></div></form></dialog><dialog id="quick-note-dialog" aria-labelledby="quick-note-title"><form id="quick-note-edit-form"><div class="dialog-heading"><h2 id="quick-note-title">ひとことメモを編集</h2><button class="icon-button" type="button" data-close="quick-note-dialog" aria-label="閉じる"><span data-icon="close"></span></button></div><label>メモ<textarea name="body" rows="7" maxlength="4000" required placeholder="思いついたことをそのまま書く"></textarea></label><p class="muted">保存日時とタスクとの関連は残ります。</p><p id="quick-note-form-error" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button secondary" data-close="quick-note-dialog">キャンセル</button><button type="submit" class="button primary">変更を保存</button></div></form></dialog><input id="cloud-import-file" type="file" accept=".json,application/json" hidden><input id="health-import-file" type="file" accept=".csv,text/csv" hidden><input id="life-import-file" type="file" accept=".csv,.json,text/csv,application/json" hidden><input id="import-file" type="file" accept=".json,application/json" hidden><div id="toast" class="toast" role="status" aria-live="polite" hidden></div><dialog id="slack-report-dialog" aria-labelledby="slack-report-title">
+  <form>
+    <div class="dialog-heading"><h2 id="slack-report-title">Slackに日報を送信</h2></div>
+    <strong data-slack-channel></strong>
+    <p class="muted">この端末の保存済み記録を集計します。計測中の時間は含みません。下のプレビューに表示された内容を送信します。</p>
+    <label class="slack-details"><input type="checkbox" name="details">タスク名・プロジェクト別の時間・翌日の候補を含める</label>
+    <label>振り返り（任意）<textarea name="comment" maxlength="500" rows="2" placeholder="日報に添えるコメント"></textarea></label>
+    <h3>送信プレビュー</h3>
+    <pre></pre>
+    <p role="status" class="muted"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" data-close="slack-report-dialog">閉じる</button>
+      <button type="submit" class="button primary" disabled>送信する</button>
+    </div>
+  </form>
+</dialog>
+<noscript>このサイトを使うには、ブラウザーのJavaScriptを有効にしてください。</noscript><script>(()=>{
 const KEY = 'toki-records-v1';
 const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const uid = () => globalThis.crypto?.randomUUID?.() || `t-${Date.now().toString(36)}-${Array.from(globalThis.crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(36)).join('')}`;
@@ -2961,6 +2984,130 @@ function parseQuickTask(raw,literal=false){
   return {title,day,minutes};
 }
 
+// Plain text only. The preview and the read-only Slack command share this report.
+const SLACK_TEXT_LIMIT=2800;
+function slackLabel(value,limit=80){
+  const text=String(value||'').replace(/\s+/g,' ').trim();
+  return text.length>limit?text.slice(0,limit-1).replace(/[\uD800-\uDBFF]$/,'')+'…':text;
+}
+function slackMinutes(n){
+  return n<60?n+'分':Math.floor(n/60)+'時間'+(n%60?n%60+'分':'');
+}
+function slackDayOffset(day,offset){
+  const d=new Date(day+'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate()+offset);
+  return d.toISOString().slice(0,10);
+}
+function slackTasks(workspace,start,end=start){
+  return workspace.tasks.filter(t=>t.due>=start&&t.due<=end&&!t.skipped&&!['waiting','someday'].includes(t.status))
+    .sort((a,b)=>a.due.localeCompare(b.due)||(a.startTime||'99').localeCompare(b.startTime||'99'));
+}
+function slackList(rows,format,limit=10){
+  if(!rows.length)return 'なし';
+  const lines=rows.slice(0,limit).map(row=>'・'+format(row));
+  if(rows.length>limit)lines.push('ほか'+(rows.length-limit)+'件');
+  return lines.join('\n');
+}
+function slackDailyText(workspace,records,day,{details=false,comment=''}={}){
+  const tasks=slackTasks(workspace,day);
+  const done=tasks.filter(t=>t.status==='done');
+  const estimated=tasks.reduce((sum,t)=>sum+(t.estimateMinutes??0),0);
+  const unknown=tasks.filter(t=>t.estimateMinutes==null).length;
+  const ai=tasks.filter(t=>t.assignee==='ai');
+  const byProject=new Map();
+  let total=0;
+  for(const r of records){
+    if(r.deleted||r.date!==day)continue;
+    total+=r.minutes;
+    const name=r.project||'未分類';
+    byProject.set(name,(byProject.get(name)||0)+r.minutes);
+  }
+  const lines=[
+    'ときの記録｜日報 '+day,
+    '作業実績 '+slackMinutes(total)+'　見積もり '+slackMinutes(estimated)+(unknown?'（未設定 '+unknown+'件）':''),
+    '当日予定のタスク　完了 '+done.length+' / '+tasks.length+'件'+(tasks.length?'（'+Math.round(100*done.length/tasks.length)+'%）':'')+'　未完了 '+(tasks.length-done.length)+'件',
+    'AI依頼　依頼中 '+ai.filter(t=>['requested','revision'].includes(t.aiState)).length+'件　確認待ち '+ai.filter(t=>t.aiState==='review').length+'件　確認済み '+ai.filter(t=>t.aiState==='done').length+'件'
+  ];
+  if(details){
+    const tomorrow=slackTasks(workspace,slackDayOffset(day,1)).find(t=>t.status!=='done');
+    lines.push('','完了したタスク',slackList(done,t=>slackLabel(t.title),8),
+      '','プロジェクト別の作業時間',slackList([...byProject].sort((a,b)=>b[1]-a[1]),([name,n])=>slackLabel(name,60)+'　'+slackMinutes(n),8));
+    if(tomorrow)lines.push('','翌日の最初の候補　'+slackLabel(tomorrow.title));
+  }
+  if(comment.trim())lines.push('','振り返り',comment.trim().slice(0,500));
+  return lines.join('\n');
+}
+
+
+async function openSlackReport({day,workspace,records,dialog,toast,online,fetcher=globalThis.fetch}){
+  const form=dialog.querySelector('form'),{details,comment}=form.elements;
+  const preview=dialog.querySelector('pre'),channel=dialog.querySelector('[data-slack-channel]');
+  const status=dialog.querySelector('[role="status"]'),send=dialog.querySelector('[type="submit"]');
+  const cancel=dialog.querySelector('[data-close]');
+  let destination='',sending=false;
+  const current=()=>dialog.open&&form.onsubmit===submit;
+  const update=()=>{
+    preview.textContent=slackDailyText(workspace,records,day,{details:details.checked,comment:comment.value});
+    send.disabled=!destination||sending||preview.textContent.length>SLACK_TEXT_LIMIT;
+  };
+  async function submit(event){
+    event.preventDefault();
+    if(!current()||!destination||sending||send.disabled)return;
+    sending=true;
+    send.disabled=cancel.disabled=details.disabled=comment.disabled=true;
+    status.textContent='送信中です…';
+    try{
+      const response=await fetcher('/api/slack/report',{method:'POST',credentials:'same-origin',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({day,text:preview.textContent,destination,confirmed:true})});
+      const result=await response.json();
+      if(!current())return;
+      if(!response.ok||!result.ok){
+        status.textContent=result.error||'送信できませんでした。送信先を確認してください。';
+        if(response.status===409)destination='';
+        return;
+      }
+      dialog.close();
+      toast('Slackに日報を送信しました。');
+    }catch{
+      if(current())status.textContent='送信結果が不明です。再送前にSlackを確認してください。';
+    }finally{
+      sending=false;
+      if(current()){
+        cancel.disabled=details.disabled=comment.disabled=false;
+        update();
+      }
+    }
+  }
+  form.reset();
+  details.disabled=comment.disabled=cancel.disabled=false;
+  form.onsubmit=submit;
+  form.oninput=update;
+  dialog.oncancel=e=>{if(sending)e.preventDefault();};
+  channel.textContent=online?'送信先を確認中…':'プレビューのみ';
+  status.textContent=online?'':'送信にはCloudflareの公開版にログインしてください。';
+  update();
+  dialog.showModal();
+  if(!online)return;
+  try{
+    const response=await fetcher('/api/slack/report',{credentials:'same-origin',cache:'no-store'});
+    const result=await response.json();
+    if(!current())return;
+    if(!response.ok||!result.channel||!result.destination){
+      channel.textContent='送信先を確認できません';
+      status.textContent=result.error||'Slackの設定を確認してください。';
+      return;
+    }
+    destination=result.destination;
+    channel.textContent='送信先　'+result.channel;
+    update();
+  }catch{
+    if(!current())return;
+    channel.textContent='送信先を確認できません';
+    status.textContent='通信状態とSlackの設定を確認して、開き直してください。';
+  }
+}
+
 const CLOUD_KEYS=[KEY,LIFE_KEY,SAMSUNG_HEALTH_KEY,SLEEP_PRESET_KEY,WORKSPACE_KEY,'toki-input-defaults-v2'];
 const CLOUD_MARKER='toki-cloud-state-v1';
 function validateCloudData(data){
@@ -3807,7 +3954,7 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         ${hasUntimed?`<div class="work-planner-undated-label">終日・<br>時刻未設定</div>${lanes.map(([lane,label])=>`<section class="work-planner-undated" data-lane="${lane}" aria-label="${label}（終日・時刻未設定）">${untimed[lane].map(item=>marker(item)).join('')}</section>`).join('')}`:''}
       </div>
       <section><h3>この日の作業記録</h3>${otherRecords.length?`<ul>${recordRows(otherRecords)}</ul>`:''}<button type="button" class="button secondary" data-planner-date="${day}">タスクなしで記録</button></section>
-      <div class="workspace-actions work-planner-add"><button type="button" class="button secondary" data-workspace-new-dated-task="${esc(day)}">＋タスク</button><button type="button" class="button secondary" data-workspace-new-event="${esc(day)}">＋予定</button><button type="button" class="button secondary" data-workspace-new-ai-task="${esc(day)}">＋AIに依頼</button></div>
+      <div class="workspace-actions work-planner-add"><button type="button" class="button secondary" data-workspace-new-dated-task="${esc(day)}">＋タスク</button><button type="button" class="button secondary" data-workspace-new-event="${esc(day)}">＋予定</button><button type="button" class="button secondary" data-workspace-new-ai-task="${esc(day)}">＋AIに依頼</button>${day<=today?`<button type="button" class="button secondary" data-slack-report="${esc(day)}">Slackに日報を送信</button>`:''}</div>
       <p class="muted">時刻未設定のタスクは下段に表示。AI依頼日時はその時刻の目印で、AIが作業していた時間帯ではありません。</p></div>`;
   }
   function calendar(){
@@ -6273,6 +6420,13 @@ async function restoreCompleteBackup(source){
 async function importFile(file){if(!file)return;try{if(file.size>10*1024*1024)throw Error('ファイルが大きすぎます。10MB以下のJSONを選んでください。');const incoming=validate(JSON.parse(await file.text()));mergePlan=planMerge(data,incoming);mergeSnapshot=JSON.stringify(data);$('#merge-error').textContent='';$('#merge-content').innerHTML=`<div class="merge-summary"><span>追加 <strong>${mergePlan.added}件</strong></span><span>更新 <strong>${mergePlan.updated}件</strong></span><span>変更なし <strong>${mergePlan.unchanged}件</strong></span><span>確認が必要 <strong>${mergePlan.conflicts.length}件</strong></span></div><p class="muted">現在の記録は、保存するまで変更されません。削除状態も統合されます。</p>${mergePlan.conflicts.map((c,i)=>`<section class="conflict"><h3>${i+1}. 同じ記録が両方の端末で変更されています</h3><div class="conflict-options">${[['local','この端末を残す'],['incoming','読み込む方を残す']].map(([key,title])=>{const r=c[key];return `<label><input type="radio" name="conflict-${i}" value="${key}" data-conflict-index="${i}"><strong>${title}</strong><span>${r.deleted?'【削除済み】 ':''}${escapeHTML(r.date)} / ${escapeHTML(r.activity)} / ${timeText(r.minutes)}</span><span>${escapeHTML(r.field)} / ${escapeHTML(r.project)}</span><span>${escapeHTML(r.note)||'メモなし'}</span></label>`;}).join('')}</div></section>`).join('')}`;$('#merge-dialog').showModal();}catch(error){toast(error instanceof SyntaxError?'JSONを読み込めません。書き出した共有ファイルを選んでください。':error.message);}finally{$('#import-file').value='';}}
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;
   try{
+    if(button.dataset.slackReport){
+      if(!appUnlocked||!validDate(button.dataset.slackReport))return;
+      if(storageError||workspace.error())return toast('データの読み込みエラーを解消してから日報を作成してください。');
+      openSlackReport({day:button.dataset.slackReport,workspace:workspace.get(),records:data.records,
+        dialog:$('#slack-report-dialog'),toast,online:location.protocol!=='file:'}).catch(()=>toast('日報を開けませんでした。'));
+      return;
+    }
     if(button.dataset.workTimer){
       const act=button.dataset.workTimer;
       if(act==='pause')pauseWorkTimer();else if(act==='resume')resumeWorkTimer();else if(act==='finish')finishWorkTimer();else if(act==='discard')discardWorkTimer();

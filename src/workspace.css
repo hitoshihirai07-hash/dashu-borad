@@ -902,3 +902,10 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 #goal-sheet button{min-height:42px}
 #goal-sheet [role=status]{font-weight:600;margin-top:8px}
 @media(max-width:600px){.project-page .compact-controls{flex-wrap:wrap}.project-page #project-switch{min-width:0;flex:1 1 100%}}
+
+#slack-report-dialog h3{margin-top:16px}
+#slack-report-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.65;max-height:32vh;overflow:auto;padding:12px;background:#f1f8f3;border:1px solid #d9e8dd;border-radius:9px}
+#slack-report-dialog .slack-details{display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+#slack-report-dialog .slack-details input{width:auto;min-height:0;flex:none;margin:3px 0 0}
+#slack-report-dialog [data-slack-channel]{overflow-wrap:anywhere}
+#slack-report-dialog [role="status"]:empty{display:none}

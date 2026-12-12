@@ -1,5 +1,6 @@
 import {KEY, localDate, uid, fresh, validate, revise, planMerge, resolveMerge, periodRange, shiftDate, activeRecords, inRange, groups, validDate, FIELD_PRESETS, byField, projectCount, recentRecordPresets} from './model.js';
 import {createLifeLog} from './life-log.js';
+import {openSlackReport} from './slack-ui.js';
 import {createWorkspace} from './workspace.js';
 import {createCloudSync} from './cloud-sync.js';
 import {validateCloudData} from './cloud-schema.js';
@@ -343,6 +344,13 @@ async function restoreCompleteBackup(source){
 async function importFile(file){if(!file)return;try{if(file.size>10*1024*1024)throw Error('ファイルが大きすぎます。10MB以下のJSONを選んでください。');const incoming=validate(JSON.parse(await file.text()));mergePlan=planMerge(data,incoming);mergeSnapshot=JSON.stringify(data);$('#merge-error').textContent='';$('#merge-content').innerHTML=`<div class="merge-summary"><span>追加 <strong>${mergePlan.added}件</strong></span><span>更新 <strong>${mergePlan.updated}件</strong></span><span>変更なし <strong>${mergePlan.unchanged}件</strong></span><span>確認が必要 <strong>${mergePlan.conflicts.length}件</strong></span></div><p class="muted">現在の記録は、保存するまで変更されません。削除状態も統合されます。</p>${mergePlan.conflicts.map((c,i)=>`<section class="conflict"><h3>${i+1}. 同じ記録が両方の端末で変更されています</h3><div class="conflict-options">${[['local','この端末を残す'],['incoming','読み込む方を残す']].map(([key,title])=>{const r=c[key];return `<label><input type="radio" name="conflict-${i}" value="${key}" data-conflict-index="${i}"><strong>${title}</strong><span>${r.deleted?'【削除済み】 ':''}${escapeHTML(r.date)} / ${escapeHTML(r.activity)} / ${timeText(r.minutes)}</span><span>${escapeHTML(r.field)} / ${escapeHTML(r.project)}</span><span>${escapeHTML(r.note)||'メモなし'}</span></label>`;}).join('')}</div></section>`).join('')}`;$('#merge-dialog').showModal();}catch(error){toast(error instanceof SyntaxError?'JSONを読み込めません。書き出した共有ファイルを選んでください。':error.message);}finally{$('#import-file').value='';}}
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;
   try{
+    if(button.dataset.slackReport){
+      if(!appUnlocked||!validDate(button.dataset.slackReport))return;
+      if(storageError||workspace.error())return toast('データの読み込みエラーを解消してから日報を作成してください。');
+      openSlackReport({day:button.dataset.slackReport,workspace:workspace.get(),records:data.records,
+        dialog:$('#slack-report-dialog'),toast,online:location.protocol!=='file:'}).catch(()=>toast('日報を開けませんでした。'));
+      return;
+    }
     if(button.dataset.workTimer){
       const act=button.dataset.workTimer;
       if(act==='pause')pauseWorkTimer();else if(act==='resume')resumeWorkTimer();else if(act==='finish')finishWorkTimer();else if(act==='discard')discardWorkTimer();
