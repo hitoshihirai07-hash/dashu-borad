@@ -1,7 +1,7 @@
 import {dailyWorkForecast,projectTaskStats} from './workspace-model.js';
 import {slackDailyText,slackDayOffset,slackLabel,slackList,slackMinutes,slackTasks} from './slack-report.js';
 
-export const slackHelp='ときの記録｜/toki の使い方\n/toki　今日の状況\n/toki 日報　今日の集計\n/toki 昨日　昨日の日報\n/toki 予定　今日の予定\n/toki 今日　今日の予定とタスク\n/toki 明日　明日の予定とタスク\n/toki 残り　作業時間と終了予測\n/toki AI　未確認の依頼\n/toki 週間　今週の実績\n/toki 目標　プロジェクトの進捗\n/toki 期限　期限切れタスク';
+export const slackHelp='ときの記録｜/toki の使い方\n/toki 追加 記事の下書き 明日 30分　タスクを追加\n/toki　今日の状況\n/toki 日報　今日の集計\n/toki 昨日　昨日の日報\n/toki 予定　今日の予定\n/toki 今日　今日の予定とタスク\n/toki 明日　明日の予定とタスク\n/toki 残り　作業時間と終了予測\n/toki AI　未確認の依頼\n/toki 週間　今週の実績\n/toki 目標　プロジェクトの進捗\n/toki 期限　期限切れタスク';
 export function slackClock(date){
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
   const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));

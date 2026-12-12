@@ -1,3 +1,4 @@
+import {addSlackTask,taskUsage} from '../../../src/slack-tasks.js';
 import {KEY,validate} from '../../../src/model.js';
 import {WORKSPACE_KEY,workspaceValidate} from '../../../src/workspace-model.js';
 import {slackBody,slackJson,slackMessage} from '../../../src/slack-server.js';
@@ -23,10 +24,19 @@ export async function onRequest({request,env}){
   if(!raw||!await verifySlack(request,raw,secret))return denied();
   const form=new URLSearchParams(raw);
   if(form.get('command')!=='/toki'||form.get('team_id')!==team||form.get('user_id')!==user)return denied();
-  const command=(form.get('text')||'').normalize('NFKC').trim().toLowerCase();
+  const input=(form.get('text')||'').trim();
+  const command=input.normalize('NFKC').toLowerCase();
+  const add=input.match(/^(?:追加|add)(?:\s+([\s\S]*))?$/i);
+  if(add&&!add[1])return privateReply(taskUsage);
   if(['help','ヘルプ','?'].includes(command))return privateReply(slackHelp);
   const owner=env.OWNER_EMAIL?.trim().toLowerCase();
   if(!owner||!env.DB)return privateReply('ときの記録のクラウド設定を確認してください。');
+  if(add){
+    const requestId=form.get('trigger_id')||request.headers.get('X-Slack-Signature');
+    try{
+      return privateReply(await addSlackTask({db:env.DB,owner,input:add[1],requestId,now:new Date()}));
+    }catch{return privateReply('登録結果を確認できません。再登録前に手帳や /toki 今日 で確認してください。');}
+  }
   try{
     const row=await env.DB.prepare('SELECT payload,updated_at FROM app_state WHERE owner=?').bind(owner).first();
     if(!row)return privateReply('同期データがありません。ときの記録の設定でクラウドに同期してください。');

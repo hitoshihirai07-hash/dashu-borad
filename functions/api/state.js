@@ -9,7 +9,13 @@ export async function onRequest({request,env}){
   if(!owner)return json({error:'ログインが必要です。'},401);
   try{
     const row=await env.DB.prepare('SELECT revision,payload FROM app_state WHERE owner=?').bind(owner).first();
-    if(request.method==='GET')return json({revision:row?.revision||0,payload:row?JSON.parse(row.payload):null});
+    // Keep the Slack append range server-owned and separate from portable backups.
+    if(request.method==='GET'){
+      if(!row)return json({revision:0,payload:null});
+      const {slackAppends,...payload}=JSON.parse(row.payload);
+      const count=slackAppends?.revision===row.revision?slackAppends.count:0;
+      return json({revision:row.revision,payload,...(count?{slackTaskCount:count}:{})});
+    }
     const origin=request.headers.get('Origin');
     if(!origin||origin!==new URL(request.url).origin)return json({error:'異なるサイトからの書き込みは受け付けません。'},403);
     if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return json({error:'JSONで送信してください。'},415);
@@ -17,6 +23,7 @@ export async function onRequest({request,env}){
     let input;try{input=JSON.parse(raw);}catch{return json({error:'JSONが不正です。'},400);}
     if(!Number.isSafeInteger(input.baseRevision)||input.baseRevision<0)return json({error:'同期の版が不正です。'},400);
     let payload;try{payload=validateCloudData(input.payload);}catch{return json({error:'同期データの形式が正しくありません。'},400);}
+    delete payload.slackAppends;
     if(input.baseRevision!==(row?.revision||0))return json({error:'他の端末で更新されています。上書きを停止しました。'},409);
     const packed=JSON.stringify(payload);if(new TextEncoder().encode(packed).length>1_800_000)return json({error:'データの容量が上限を超えています。'},413);
     const stamp=new Date().toISOString();
