@@ -909,3 +909,46 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 #slack-report-dialog .slack-details input{width:auto;min-height:0;flex:none;margin:3px 0 0}
 #slack-report-dialog [data-slack-channel]{overflow-wrap:anywhere}
 #slack-report-dialog [role="status"]:empty{display:none}
+
+/* AI依頼状態の控えめなバッジと、タスク詳細のよく使う項目（中身ありのみ上部表示） */
+.work-ai-badge{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;line-height:1.5;white-space:nowrap;flex:none}
+.work-ai-badge::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}
+.work-ai-badge.is-review{background:#fff3dc;border:1px solid #e6c98e;color:#825710}
+.work-ai-badge.is-review::before{background:#c9821e}
+.work-ai-badge.is-requested{background:#eaf3fc;border:1px solid #bed7eb;color:#245775}
+.work-ai-badge.is-requested::before{background:#3c82b0}
+.work-ai-badge.is-revision{background:#eef2fc;border:1px solid #c3d2ec;color:#2f507a}
+.work-ai-badge.is-revision::before{background:#5578b8}
+.work-task-sub{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;margin-top:2px;min-width:0}
+.work-task-sub>span{min-width:0;overflow-wrap:anywhere}
+.home-doing-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;margin-top:1px}
+.home-stage-work .home-doing-meta .home-doing-project{max-width:100%;min-width:0}
+.home-ai-summary{margin:4px 0 6px}
+.home-ai-link{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding:5px 8px;min-height:34px;border:1px solid #d7e6ee;border-radius:8px;background:#f6fafc;color:#2b586e;text-align:left;font:inherit;font-size:11px}
+.home-ai-link:hover{background:#edf5f9;border-color:#b4d1e2}
+.home-ai-link-go{margin-left:auto;color:var(--green);font-weight:700;white-space:nowrap}
+.work-quick-link{text-decoration:none}
+.work-task-quick-buttons .button{padding:7px 12px}
+.work-ai-details-top{margin-top:12px;padding:11px 12px;background:#f6fbff;border:1px solid #d4e6f2;border-left:3px solid #7aaed4;border-radius:10px}
+.work-ai-details-top .work-section-head{align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.work-ai-details-top h3{margin:0;font-size:13px;color:#245775}
+.work-ai-details-top .work-ai-detail-layout{gap:8px}
+.work-ai-details-top .work-ai-detail-status .work-ai-inline select{min-height:38px;font-size:13px}
+.work-ai-details-top .work-ai-detail-times{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.work-ai-details-top .work-ai-detail-times>span{padding:6px 8px;background:#fff;border:1px solid #e1edf5}
+.work-ai-details-top .muted{margin-top:6px;font-size:11px;line-height:1.55}
+.work-note-form-top{margin:12px 0 0;padding:11px 12px;background:#fbfdfb;border:1px solid #ddeae1;border-radius:10px}
+.work-note-form-top label{margin-top:0;font-size:13px;color:#285641;margin-bottom:6px}
+.work-note-form-top textarea{margin-top:0;min-height:88px;padding:9px 11px}
+.work-note-form-top .button{margin-top:8px;min-height:36px;padding:6px 14px;font-size:12px}
+@media (max-width:600px){
+  .home-ai-link{min-height:38px;padding:6px 8px}
+  .work-task-quick-buttons .button{min-height:40px}
+  .work-ai-details-top .work-ai-detail-status .work-ai-inline{width:100%}
+  .work-ai-details-top .work-ai-detail-status .work-ai-inline select{min-height:42px;font-size:16px}
+  .work-note-form-top textarea{min-height:82px;font-size:16px}
+  .work-note-form-top .button{min-height:40px}
+}
+@media (max-width:340px){
+  .work-ai-details-top .work-ai-detail-times{grid-template-columns:1fr}
+}

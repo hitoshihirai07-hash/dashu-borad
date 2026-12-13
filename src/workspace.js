@@ -18,6 +18,11 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   const suggestedLinks=[{title:'プロ野球観戦メモ',url:'https://pro-baseball-watch-guide.com/'},{title:'Notion',url:'https://www.notion.so/'},{title:'ベンチからの一手',url:'https://bench-first.pages.dev/'},{title:'Player Lens',url:'https://pro-baseball-watch-guide.com/player-lens/'}];
   const timeText=mins=>`${Math.floor(mins/60)}時間${mins%60?`${mins%60}分`:''}`;
   const aiNames={not_requested:'未依頼',requested:'依頼中',review:'確認待ち',revision:'修正依頼中',done:'確認済み'};
+  const aiBadgeLabels={review:'AI確認待ち',requested:'AI依頼中',revision:'AI修正依頼中'};
+  const aiStateBadge=t=>{
+    if(t.assignee!=='ai'||t.status==='done'||!aiBadgeLabels[t.aiState])return '';
+    return `<span class="work-ai-badge is-${esc(t.aiState)}">${aiBadgeLabels[t.aiState]}</span>`;
+  };
   const aiOptions=(state)=>Object.entries(aiNames).map(([id,name])=>`<option value="${id}" ${state===id?'selected':''}>${name}</option>`).join('');
   const formatStamp=iso=>iso?new Date(iso).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   const aiElapsed=t=>{if(!t.aiRequestedAt)return '未記録';const since=new Date(t.aiRequestedAt).getTime(),to=t.aiCheckedAt?new Date(t.aiCheckedAt).getTime():Date.now(),minutes=Math.max(0,Math.floor((to-since)/60000));return `${Math.floor(minutes/1440)}日${String(Math.floor(minutes%1440/60))}時間${String(minutes%60)}分`;};
@@ -79,7 +84,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     return `<div class="work-task-row slim-row ${selected===t.id?'selected':''}">
       <input type="checkbox" data-workspace-complete="${esc(t.id)}" aria-label="${esc(t.title)}の完了" ${t.status==='done'?'checked':''}>
       <button type="button" class="work-task-select" data-workspace-select-task="${esc(t.id)}" aria-pressed="${selected===t.id}">
-        <strong>${esc(t.title)}</strong><small>${esc(t.project||'未分類')} ・ ${dated(t)}</small>
+        <strong>${esc(t.title)}</strong><small class="work-task-sub">${aiStateBadge(t)}<span>${esc(t.project||'未分類')} ・ ${dated(t)}</span></small>
       </button><span>${completedLabel(t)}</span></div>`;
   }
   const taskList=(arr,empty='タスクはありません。')=>arr.length?`<div class="work-task-list">${arr.map(itemRow).join('')}</div>`:`<p class="muted work-empty">${empty}</p>`;
@@ -161,18 +166,26 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     const records=timeEntries('',t.id),summary=taskWorkSummary(t.id,getTimeRecords(),value.reviews),minutes=summary.totalMinutes,progress=workspaceTaskProgress(t);
     const overdue=showProjectOverdue&&t.due&&t.due<localDate()&&!['done','waiting','someday'].includes(t.status);
     const timerButtons=taskTimerButtons(t,workTimer?.get?.());
+    const hasWorkUrl=Boolean((t.workUrl||'').trim());
+    const hasMemo=Boolean((t.memo||'').trim());
+    const isAi=t.assignee==='ai';
+    const hasAiTimes=Boolean(t.aiRequestedAt||t.aiCheckedAt);
+    // 中身があるよく使う項目だけ折りたたみの上へ出し、空の項目は今までどおり折りたたみに保つ
+    const aiDetailSection=isAi?`<section class="work-detail-section work-ai-details work-ai-details-top" aria-label="AI依頼の状況"><div class="work-section-head"><h3>AI依頼：${esc(t.aiService||'依頼先未設定')}</h3>${aiStateBadge(t)}</div><div class="work-ai-detail-layout"><div class="work-ai-detail-status">${aiStatusControl(t)}</div>${hasAiTimes?`<div class="work-ai-detail-times"><span><strong>依頼日時</strong>${esc(formatStamp(t.aiRequestedAt)||'未記録')}</span><span><strong>確認日時</strong>${esc(formatStamp(t.aiCheckedAt)||'未記録')}</span></div>`:''}</div><p class="muted">${hasAiTimes?`依頼から${t.aiCheckedAt?'確認':'現在'}までの経過：${esc(aiElapsed(t))}（待ち時間は作業時間に含めません）`:'状況を変更すると依頼・確認日時を記録します。待ち時間は作業時間に含めません。'}</p>${t.aiState==='done'&&t.status!=='done'?'<p class="work-ai-task-hint">AIの確認は済んでいますが、このタスクはまだ未完了です。完了した場合は状態を「完了」に変更してください。</p>':''}</section>`:'';
+    const taskNoteForm=compact=>`<form class="work-note-form${compact?' work-note-form-top':''}" data-workspace-save-note="tasks" data-id="${esc(t.id)}"><label for="work-task-note">タスクメモ</label>${compact?'':'<p class="muted">作業途中の気づきや次にやることを残せます。</p>'}<textarea id="work-task-note" name="memo" rows="${compact?4:6}" maxlength="10000" placeholder="このタスクについてのメモ">${esc(t.memo||'')}</textarea><button class="button ${compact?'secondary':'primary'}" type="submit">メモを保存</button></form>`;
     return `<section class="panel work-detail" aria-label="タスク詳細">
       <div class="work-detail-head"><div><span class="work-eyebrow">タスク詳細</span><h2>${esc(t.title)}</h2><p class="workspace-meta">${esc(t.project||'未分類')} ・ ${dated(t)}${timeLabel(t)} ・ ${completedLabel(t)}${t.stage?' ・ '+esc(t.stage):''}</p></div><div class="workspace-actions"><button type="button" class="button secondary work-edit" data-workspace-edit="tasks:${esc(t.id)}">編集</button><button type="button" class="button secondary" data-workspace-delete="tasks:${esc(t.id)}">削除</button></div></div>
       <details class="work-inline-date"><summary>日付変更</summary><div class="work-inline-date-fields"><input type="date" value="${esc(t.due)}" aria-label="予定日"><button class="button secondary" data-workspace-inline-date="${esc(t.id)}">変更</button></div></details>
       <label>状態 <select data-workspace-status="${esc(t.id)}">${options(states.slice(2),t.status)}</select></label>
-      <div class="work-task-quick"><div><strong>${progress.total?'次にやる作業':'最初の一手'}</strong><p>${progress.next?clean(progress.next):progress.total?'すべてチェック済み':'未設定'}${progress.total?` <small>（${progress.done}/${progress.total}件）</small>`:''}</p>${t.estimateMinutes!=null||minutes>0?`<p class="workspace-meta">${t.estimateMinutes!=null?`見積 ${t.estimateMinutes}分 ・ `:''}累計 ${minutes}分${summary.sessionCount?`（${summary.sessionCount}回）`:''}</p>`:''}</div><div class="work-task-quick-buttons">${timerButtons}${t.assignee==='ai'?`<button type="button" class="button secondary" data-workspace-task-copy="${esc(t.id)}">依頼文をコピー</button>`:''}<button type="button" class="button ${timerButtons?'secondary':'primary'}" data-workspace-record="${esc(t.id)}">時間を記録</button>${minutes>0?`<span class="work-time-tag">記録済 ${timeText(minutes)}</span>`:''}</div></div>
+      <div class="work-task-quick"><div><strong>${progress.total?'次にやる作業':'最初の一手'}</strong><p>${progress.next?clean(progress.next):progress.total?'すべてチェック済み':'未設定'}${progress.total?` <small>（${progress.done}/${progress.total}件）</small>`:''}</p>${t.estimateMinutes!=null||minutes>0?`<p class="workspace-meta">${t.estimateMinutes!=null?`見積 ${t.estimateMinutes}分 ・ `:''}累計 ${minutes}分${summary.sessionCount?`（${summary.sessionCount}回）`:''}</p>`:''}</div><div class="work-task-quick-buttons">${timerButtons}${hasWorkUrl?`<a href="${esc(t.workUrl)}" class="button secondary work-quick-link" target="_blank" rel="noopener noreferrer">作業リンクを開く ↗</a>`:''}${isAi?`<button type="button" class="button secondary" data-workspace-task-copy="${esc(t.id)}">依頼文をコピー</button>`:''}<button type="button" class="button ${timerButtons?'secondary':'primary'}" data-workspace-record="${esc(t.id)}">時間を記録</button>${minutes>0?`<span class="work-time-tag">記録済 ${timeText(minutes)}</span>`:''}</div></div>
+      ${aiDetailSection}
       ${handoffCard(summary)}
       ${t.steps.length?`<section class="work-detail-section"><h3>作業チェックリスト <small>${t.steps.filter(s=>s.done).length}/${t.steps.length}</small></h3><div class="work-step-list">${t.steps.map((s,i)=>`<label class="work-step"><input type="checkbox" data-workspace-step="${esc(t.id)}" data-index="${i}" ${s.done?'checked':''} ${t.status==='done'?'disabled':''}><span class="${s.done?'checked':''}">${esc(s.text)}</span></label>`).join('')}</div></section>`:''}
+      ${hasMemo?taskNoteForm(true):''}
       ${overdue?`<aside class="work-overdue-notice" role="status"><strong>このタスクは期限を${daysLate(t.due,localDate())}日過ぎています</strong><p>予定日は自動変更されません。必要なら変更してください。</p>${overdueActions(t)}</aside>`:''}
       ${t.sourceNotionPage?`<div class="work-task-origin">${/docs\.google\.com\/spreadsheets/i.test(t.sourceNotionUrl)?`スプレッドシートの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元のシートを開く</a>`:`Notionの次回候補から登録：<a href="${esc(t.sourceNotionUrl)}" target="_blank" rel="noopener noreferrer">元ページを開く</a>`}</div>`:''}
-      <details class="work-detail-extra" data-workspace-detail-expanded="${esc(t.id)}" ${expandedDetailTasks.has(t.id)?'open':''}><summary>作業の内容・メモ・履歴を表示</summary><div class="work-detail-extra-body">
+      <details class="work-detail-extra" data-workspace-detail-expanded="${esc(t.id)}" ${expandedDetailTasks.has(t.id)?'open':''}><summary>${hasMemo?'作業の内容・履歴を表示':'作業の内容・メモ・履歴を表示'}</summary><div class="work-detail-extra-body">
       ${t.dueHistory.length?`<section class="work-detail-section work-deadline-history"><h3>予定日の変更履歴</h3><p class="workspace-meta">最初の期限：${esc((t.originalDue||t.dueHistory[0].from))} ・ 現在の期限：${esc(t.due||'未設定')}</p><details><summary>変更履歴を見る（${t.dueHistory.length}件）</summary><ol>${[...t.dueHistory].reverse().map(h=>`<li>${esc(h.from)} → ${esc(h.to||'日付未定')}（${esc(formatStamp(h.at))}）</li>`).join('')}</ol></details></section>`:''}
-      ${t.assignee==='ai'?`<section class="work-detail-section work-ai-details"><div class="work-section-head"><h3>AI依頼：${esc(t.aiService||'依頼先未設定')}</h3></div><div class="work-ai-detail-layout"><div class="work-ai-detail-status">${aiStatusControl(t)}</div><div class="work-ai-detail-times"><span><strong>依頼日時</strong>${esc(formatStamp(t.aiRequestedAt)||'未記録')}</span><span><strong>確認日時</strong>${esc(formatStamp(t.aiCheckedAt)||'未記録')}</span></div></div><p class="muted">依頼から${t.aiCheckedAt?'確認':'現在'}までの経過：${esc(aiElapsed(t))}。これは待ち時間であり、AIの実稼働時間でも自分の作業時間でもありません。</p>${t.aiState==='done'&&t.status!=='done'?'<p class="work-ai-task-hint">AIの確認は済んでいますが、このタスクはまだ未完了です。完了した場合は状態を「完了」に変更してください。</p>':''}</section>`:''}
       <section class="work-detail-section work-start-guide"><h3>作業の始め方</h3>
         <dl class="work-guide-grid">
           <div><dt>使用ツール</dt><dd>${esc(t.workTools||'未設定')}</dd></div>
@@ -192,9 +205,9 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       ${t.routineId?`<section class="work-detail-section"><h3>同じルーチンの履歴</h3><p class="muted">完了 ${value.tasks.filter(x=>x.routineId===t.routineId&&x.status==='done'&&!x.skipped).length}回 ・ スキップ ${value.tasks.filter(x=>x.routineId===t.routineId&&x.skipped).length}回</p></section>`:''}
       ${value.prompts.filter(p=>p.project===t.project).length?`<section class="work-detail-section"><h3>このプロジェクトのプロンプト</h3>${[...value.prompts.filter(p=>p.project===t.project)].sort((a,b)=>Number(b.pinned)-Number(a.pinned)).map(p=>`<div class="work-linked-prompt"><span>${p.pinned?'★ ':''}${esc(p.title)}</span><button type="button" class="button secondary" data-workspace-copy="${esc(p.id)}">コピー</button></div>`).join('')}</section>`:''}
       ${jarvisPromptPanel({project:t.project,task:t})}
-      ${t.assignee==='ai'?copyPanel(t.project,t.id):''}
+      ${isAi?copyPanel(t.project,t.id):''}
       ${reviewHistory(t.project,t.id)}
-      <form class="work-note-form" data-workspace-save-note="tasks" data-id="${esc(t.id)}"><label for="work-task-note">タスクメモ</label><p class="muted">作業途中の気づきや次にやることを残せます。</p><textarea id="work-task-note" name="memo" rows="6" maxlength="10000" placeholder="このタスクについてのメモ">${esc(t.memo||'')}</textarea><button class="button primary" type="submit">メモを保存</button></form>
+      ${hasMemo?'':taskNoteForm(false)}
       <section class="work-detail-section"><div class="work-section-head"><h3>自分の作業記録：${timeText(minutes)}${summary.sessionCount?`（${summary.sessionCount}回）`:''}</h3><button type="button" class="button secondary" data-workspace-record="${esc(t.id)}">時間を記録</button></div>${recordHistory(records)}</section>
       </div></details>
     </section>`;
@@ -387,13 +400,17 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         Number(b.priority==='high')-Number(a.priority==='high')||
         a.title.localeCompare(b.title,'ja'));
       const overdueCount=taskBuckets(value.tasks,today).overdue.length;
+      const aiPending=value.tasks.filter(t=>t.assignee==='ai'&&t.status!=='done'&&aiBadgeLabels[t.aiState]);
+      const aiReview=aiPending.filter(t=>t.aiState==='review');
+      const aiWaiting=aiPending.filter(t=>t.aiState==='requested'||t.aiState==='revision');
+      const aiLead=aiReview[0]||aiWaiting[0];
       const timer=workTimer?.get?.();
       const rows=todayTasks.map(t=>{
         const id=esc(t.id),active=timer?.taskId===t.id;
         const actionable=t.status==='todo'||t.status==='doing';
         return `<div class="home-doing-item ${t.status==='done'?'is-done':''}">
           <div class="action-preview-main"><button type="button" class="action-preview-title" data-workspace-select-task="${id}" title="${esc(t.title)}">${esc(t.title)}</button>
-          <span class="home-doing-project">${esc(t.project||'未分類')}</span></div>
+          <div class="home-doing-meta">${aiStateBadge(t)}<span class="home-doing-project">${esc(t.project||'未分類')}</span></div></div>
           <span class="home-task-status" data-status="${esc(t.status)}">${esc(completedLabel(t))}</span>
           ${actionable&&!timer?`<button type="button" class="text-button" data-workspace-work-start="${id}">開始</button>`:''}
           ${active?`<button type="button" class="text-button" data-workspace-work-finish="${id}" data-outcome="done">完了・記録</button>`:
@@ -403,6 +420,7 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
       return `<section class="panel home-card home-doing" aria-label="今日のタスク">
         <div class="panel-heading"><h2>今日のタスク <small>${todayTasks.length}件</small></h2><button type="button" class="button primary" data-quick-task="home" data-workspace-new-dated-task="today">＋ 今日のタスク</button><a class="text-button" href="#tasks">タスク管理</a></div>
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
+        ${aiLead?`<div class="home-ai-summary"><button type="button" class="home-ai-link" data-workspace-select-task="${esc(aiLead.id)}">${aiReview.length?`<span class="work-ai-badge is-review">AI確認待ち ${aiReview.length}件</span>`:''}${aiWaiting.length?`<span class="work-ai-badge is-requested">AI依頼中 ${aiWaiting.length}件</span>`:''}<span class="home-ai-link-go">確認する ›</span></button></div>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
         <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
         ${syncButton}</section>`;
