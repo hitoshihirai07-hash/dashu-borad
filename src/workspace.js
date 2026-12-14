@@ -1,5 +1,5 @@
 import {showGoalSheet} from './goal-sheet.js';
-import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,dailyWorkForecast,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt} from './workspace-model.js';
+import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,dailyWorkForecast,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt,buildQuickNoteConsultPrompt} from './workspace-model.js';
 
 export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
   let value=workspaceFresh(),error='',filter='',search='',taskView='pending',quickSearch='',quickEditId='',pendingQuickNoteId='',formType='tasks',formId='';
@@ -116,9 +116,9 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
     document.querySelector('#work-review-error').textContent='';
     document.querySelector('#work-review-dialog').showModal();
   }
-  function copyText(text){
-    const fallback=()=>{const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw Error('コピーできませんでした。');toast('コピーしました。');};
-    if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast('コピーしました。'),()=>{try{fallback();}catch(e){toast(e.message);}});
+  function copyText(text,message='コピーしました。'){
+    const fallback=()=>{const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw Error('コピーできませんでした。');toast(message);};
+    if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast(message),()=>{try{fallback();}catch(e){toast(e.message);}});
     else fallback();
   }
   function jarvisPromptPanel({project='',task=null}={}){
@@ -316,11 +316,11 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   const latestQuickNotes=()=>[...value.quickNotes].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||b.id.localeCompare(a.id));
   const noteDate=iso=>new Date(iso).toLocaleString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   function quickInput(id){
-    return `<form class="work-quick-form" data-workspace-quick-form="1"><label class="visually-hidden" for="${id}">ひとことメモの本文</label><textarea id="${id}" name="body" maxlength="4000" rows="3" required placeholder="思いついたことをひとこと。プロジェクトは決めなくてOK"></textarea><div class="work-quick-form-foot"><small>タイトル不要・日時は自動保存</small><button type="submit" class="button primary">${icon('plus')}メモを保存</button></div></form>`;
+    return `<form class="work-quick-form" data-workspace-quick-form="1"><label class="visually-hidden" for="${id}">ひとことメモの本文</label><textarea id="${id}" name="body" maxlength="4000" rows="3" required placeholder="思いついたことをひとこと。プロジェクトは決めなくてOK"></textarea><div class="work-quick-form-foot"><small>タイトル不要・日時は自動保存</small><div class="work-quick-form-actions"><button type="button" class="button secondary" data-workspace-quick-consult-draft="1">${icon('copy')}AI相談用にコピー</button><button type="submit" class="button primary">${icon('plus')}メモを保存</button></div></div></form>`;
   }
   function quickCard(note){
     const linked=value.tasks.find(t=>t.id===note.taskId);
-    return `<article class="work-quick-card"><div class="work-quick-card-head"><time datetime="${esc(note.createdAt)}">${esc(noteDate(note.createdAt))}</time><div class="workspace-inline"><button class="icon-button" type="button" data-workspace-quick-edit="${esc(note.id)}" aria-label="メモを編集">${icon('edit')}</button><button class="icon-button" type="button" data-workspace-quick-delete="${esc(note.id)}" aria-label="メモを削除">${icon('trash')}</button></div></div><p class="work-quick-text">${clean(note.body)}</p><div class="work-quick-card-foot"><span class="work-quick-state">${linked?'タスク化済み ・ '+esc(linked.project||'未分類'):'メモ'}</span>${linked?`<button type="button" class="button secondary" data-workspace-quick-open-task="${esc(linked.id)}">タスクを開く</button>`:`<button type="button" class="button secondary" data-workspace-quick-to-task="${esc(note.id)}">${icon('plus')}タスクにする</button>`}</div></article>`;
+    return `<article class="work-quick-card"><div class="work-quick-card-head"><time datetime="${esc(note.createdAt)}">${esc(noteDate(note.createdAt))}</time><div class="workspace-inline"><button class="icon-button" type="button" data-workspace-quick-edit="${esc(note.id)}" aria-label="メモを編集">${icon('edit')}</button><button class="icon-button" type="button" data-workspace-quick-delete="${esc(note.id)}" aria-label="メモを削除">${icon('trash')}</button></div></div><p class="work-quick-text">${clean(note.body)}</p><div class="work-quick-card-foot"><span class="work-quick-state">${linked?'タスク化済み ・ '+esc(linked.project||'未分類'):'メモ'}</span><div class="work-quick-card-actions"><button type="button" class="button secondary" data-workspace-quick-consult="${esc(note.id)}">${icon('copy')}AI相談用にコピー</button>${linked?`<button type="button" class="button secondary" data-workspace-quick-open-task="${esc(linked.id)}">タスクを開く</button>`:`<button type="button" class="button secondary" data-workspace-quick-to-task="${esc(note.id)}">${icon('plus')}タスクにする</button>`}</div></div></article>`;
   }
   function quickHome(compact=false){
     // The dashboard is for capture, not reviewing the archive; the full list lives at #quick-notes.
@@ -900,6 +900,16 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         const note=value.quickNotes.find(n=>n.id===button.dataset.workspaceQuickDelete);if(!note)throw Error('メモが見つかりません。');
         if(!confirm('このひとことメモを削除しますか？関連するタスクは削除されません。'))return true;
         save(workspaceDelete(value,'quickNotes',note.id));toast('メモを削除しました。');return true;
+      }
+      if(button.dataset.workspaceQuickConsult){
+        const note=value.quickNotes.find(n=>n.id===button.dataset.workspaceQuickConsult);if(!note)throw Error('メモが見つかりません。');
+        const linkedTask=note.taskId?value.tasks.find(t=>t.id===note.taskId)||null:null;
+        copyText(buildQuickNoteConsultPrompt({body:note.body,projects:names(),linkedTask}),'AI相談文をコピーしました。');return true;
+      }
+      if(button.dataset.workspaceQuickConsultDraft!==undefined){
+        const form=button.closest?.('[data-workspace-quick-form]');
+        const body=form?.elements?.body?.value??form?.querySelector?.('textarea[name="body"]')?.value??'';
+        copyText(buildQuickNoteConsultPrompt({body,projects:names()}),'AI相談文をコピーしました。');return true;
       }
       if(button.dataset.workspaceQuickToTask){
         const note=value.quickNotes.find(n=>n.id===button.dataset.workspaceQuickToTask);if(!note)throw Error('メモが見つかりません。');

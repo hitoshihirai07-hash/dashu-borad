@@ -952,3 +952,24 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 @media (max-width:340px){
   .work-ai-details-top .work-ai-detail-times{grid-template-columns:1fr}
 }
+
+/* ひとことメモのAI相談コピーボタン配置（PC・スマホ共通で崩れにくく保つ） */
+.work-quick-form-actions,.work-quick-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.work-quick-form-actions{margin-left:auto}
+.work-quick-card-actions .button{min-height:38px;padding:7px 12px;font-size:12px}
+.work-quick-card-actions .button svg{width:15px;height:15px}
+.home-memo .work-quick-form-actions{gap:6px}
+.home-memo .work-quick-form-actions .button{margin-left:0}
+@media (max-width:760px){
+  .home-memo .work-quick-form-foot{flex-wrap:wrap}
+  .home-memo .work-quick-form-actions{margin-left:auto}
+  .home-memo .work-quick-form-actions .button{width:auto;flex:0 1 auto;margin-left:0}
+}
+@media (max-width:600px){
+  .work-quick-form-actions{width:100%;margin-left:0}
+  .work-quick-form-actions .button{width:auto;flex:1 1 130px;min-height:40px;padding:8px 10px}
+  .home-memo .work-quick-form-actions{width:auto;margin-left:auto}
+  .home-memo .work-quick-form-actions .button{width:auto;flex:0 1 auto;min-height:34px;padding:6px 10px}
+  .work-quick-card-actions{width:100%}
+  .work-quick-card-actions .button{width:auto;flex:1 1 130px;min-height:40px}
+}

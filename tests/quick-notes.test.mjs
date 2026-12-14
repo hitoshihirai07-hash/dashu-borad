@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,quickNoteTaskTitle,WORKSPACE_KEY} from '../src/workspace-model.js';
+import {workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,quickNoteTaskTitle,buildQuickNoteConsultPrompt,WORKSPACE_KEY} from '../src/workspace-model.js';
 import {collectCloudData,nonEmptyCloudData,validateCloudData} from '../src/cloud-schema.js';
 import {createWorkspace} from '../src/workspace.js';
 
@@ -163,4 +163,65 @@ test('compact home shows every today task irrespective of status, not unrelated 
    assert.match(h.ui.quickNotesPage(),/この本文は一覧だけで見る/);
    assert.equal(h.ui.get().links.length,8);assert.equal(h.ui.get().tasks.length,7);
  }finally{h.restore();}
+});
+
+test('ひとことメモからAI相談文を生成・コピーでき、元のメモやタスクは勝手に変更しない',async()=>{
+  assert.throws(()=>buildQuickNoteConsultPrompt({body:'  \n '}),/相談したいメモ/);
+  const plain=buildQuickNoteConsultPrompt({body:'選手ページの見せ方を軽くしたい',projects:['Player Lens','プロ野球観戦メモ']});
+  assert.match(plain,/選手ページの見せ方を軽くしたい/);
+  assert.match(plain,/【現在のプロジェクト候補】\nPlayer Lens、プロ野球観戦メモ/);
+  assert.match(plain,/私の承認なしにタスクの登録・編集・完了処理/);
+  const noProjects=buildQuickNoteConsultPrompt({body:'まずは整理したい'});
+  assert.doesNotMatch(noProjects,/【現在のプロジェクト候補】/);
+
+  const h=uiHarness();
+  const prevNavigator=globalThis.navigator;
+  const copied=[];
+  Object.defineProperty(globalThis,'navigator',{value:{clipboard:{writeText:async text=>{copied.push(text);}}},configurable:true});
+  try{
+    h.submitQuick('試合観戦のあとに気づいた改善アイデア');
+    const note=h.ui.get().quickNotes[0];
+    assert.match(h.ui.quickHome(true),/data-workspace-quick-consult-draft="1"/);
+    assert.match(h.ui.quickHome(true),/AI相談用にコピー/);
+    assert.match(h.ui.quickNotesPage(),new RegExp(`data-workspace-quick-consult="${note.id}"`));
+
+    // 保存済みメモカードからコピーしてもメモ件数・タスク件数は変わらない
+    assert.equal(h.ui.click({dataset:{workspaceQuickConsult:note.id}}),true);
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(copied.length,1);
+    assert.match(copied[0],/試合観戦のあとに気づいた改善アイデア/);
+    assert.equal(h.ui.get().quickNotes.length,1);
+    assert.equal(h.ui.get().tasks.length,0);
+    assert.equal(h.notices.at(-1),'AI相談文をコピーしました。');
+
+    // タスク化済みメモでは関連タスク情報が相談文に含まれる
+    h.ui.click({dataset:{workspaceQuickToTask:note.id}});
+    h.form.elements.project.value='プロ野球観戦メモ';
+    h.form.elements.priority.value='normal';
+    h.form.elements.status.value='doing';
+    h.submitTask();
+    assert.equal(h.ui.click({dataset:{workspaceQuickConsult:note.id}}),true);
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(copied.length,2);
+    assert.match(copied[1],/【相談内容（ひとことメモ）】/);
+    assert.match(copied[1],/【関連タスク】/);
+    assert.match(copied[1],/プロ野球観戦メモ/);
+    assert.match(copied[1],/状態：進行中/);
+
+    // 下書き（ホーム等の入力欄）からのコピー：空欄はエラー通知、入力ありは保存せずコピー
+    const emptyForm={elements:{body:{value:'  '}}};
+    assert.equal(h.ui.click({dataset:{workspaceQuickConsultDraft:'1'},closest:()=>emptyForm}),true);
+    assert.equal(copied.length,2);
+    assert.match(h.notices.at(-1),/相談したいメモを入力/);
+
+    const draftForm={elements:{body:{value:'まだ整理できていない新しい企画案'}}};
+    assert.equal(h.ui.click({dataset:{workspaceQuickConsultDraft:'1'},closest:()=>draftForm}),true);
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(copied.length,3);
+    assert.match(copied[2],/まだ整理できていない新しい企画案/);
+    assert.equal(h.ui.get().quickNotes.length,1,'下書きコピーで勝手にメモを増やさない');
+  }finally{
+    Object.defineProperty(globalThis,'navigator',{value:prevNavigator,configurable:true});
+    h.restore();
+  }
 });

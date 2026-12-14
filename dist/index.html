@@ -1022,6 +1022,27 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
   .work-ai-details-top .work-ai-detail-times{grid-template-columns:1fr}
 }
 
+/* ひとことメモのAI相談コピーボタン配置（PC・スマホ共通で崩れにくく保つ） */
+.work-quick-form-actions,.work-quick-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.work-quick-form-actions{margin-left:auto}
+.work-quick-card-actions .button{min-height:38px;padding:7px 12px;font-size:12px}
+.work-quick-card-actions .button svg{width:15px;height:15px}
+.home-memo .work-quick-form-actions{gap:6px}
+.home-memo .work-quick-form-actions .button{margin-left:0}
+@media (max-width:760px){
+  .home-memo .work-quick-form-foot{flex-wrap:wrap}
+  .home-memo .work-quick-form-actions{margin-left:auto}
+  .home-memo .work-quick-form-actions .button{width:auto;flex:0 1 auto;margin-left:0}
+}
+@media (max-width:600px){
+  .work-quick-form-actions{width:100%;margin-left:0}
+  .work-quick-form-actions .button{width:auto;flex:1 1 130px;min-height:40px;padding:8px 10px}
+  .home-memo .work-quick-form-actions{width:auto;margin-left:auto}
+  .home-memo .work-quick-form-actions .button{width:auto;flex:0 1 auto;min-height:34px;padding:6px 10px}
+  .work-quick-card-actions{width:100%}
+  .work-quick-card-actions .button{width:auto;flex:1 1 130px;min-height:40px}
+}
+
 .notion-tabs{display:flex;gap:.5rem;margin:1rem 0}.notion-tabs .button{min-width:100px;justify-content:center}
 .notion-panel{margin:1rem 0;padding:1.2rem}.notion-panel h2{margin:0 0 .8rem}
 .notion-form{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid #dce7de;border-radius:12px;background:#f7fbf8}
@@ -3005,6 +3026,34 @@ function buildJarvisPrompt({projects=[],type='next_action',project='',task=null,
   ].filter((line,idx,arr)=>!(line===''&&arr[idx-1]==='')).join('\n').trim();
 }
 
+// ひとことメモをもとに、タスク化前の曖昧な相談用プロンプトを組み立てる（外部送信はしない）
+function buildQuickNoteConsultPrompt({body='',projects=[],linkedTask=null}={}){
+  const text=String(body||'').trim();
+  if(!text)throw Error('相談したいメモを入力してください。');
+  const statusLabels={todo:'未着手',doing:'進行中',waiting:'待機中',someday:'いつかやる',done:'完了'};
+  const projectList=[...new Set((Array.isArray(projects)?projects:[]).map(p=>String(p||'').trim()).filter(Boolean))].slice(0,15);
+  const hasTask=Boolean(linkedTask&&linkedTask.title);
+  const lines=[hasTask?'【相談内容（ひとことメモ）】':'【相談内容（タスク化前のひとことメモ）】',text];
+  if(hasTask){
+    const meta=[linkedTask.project?`プロジェクト：${linkedTask.project}`:'',`状態：${statusLabels[linkedTask.status]||linkedTask.status}`].filter(Boolean).join('／');
+    lines.push('','【関連タスク】',`${linkedTask.title}（${meta}）`);
+  }else if(projectList.length){
+    lines.push('','【現在のプロジェクト候補】',projectList.join('、'));
+  }
+  lines.push(
+    '','【相談したいこと】',
+    hasTask?'メモと関連タスクの内容を踏まえて、以下をわかりやすく整理してください。':'まだタスクとして整理できていない段階のメモです。以下をわかりやすく整理してください。',
+    '1. このメモの要点・目的の整理',
+    '2. 今すぐ動くべきか、保留・メモのままでよいかの判断材料',
+    '3. 進める場合のタスク案（当てはまりそうなプロジェクト、最初の一手、おおよその見積もり時間）',
+    '4. 次にどの役割へ渡すのがよさそうか（相談の継続／調査・整理／実装など）',
+    '',
+    '確認できないことは推測で断定せず「不明」としてください。',
+    '私の承認なしにタスクの登録・編集・完了処理、Notionの変更、開発、実装を行わないでください。'
+  );
+  return lines.join('\n').trim();
+}
+
 // Only consume complete, trailing tokens. Preserve spelling inside the title.
 function parseQuickTask(raw,literal=false){
   if (/[\r\n]/.test(raw)) throw Error('1件ずつ貼り付けてください。');
@@ -3606,9 +3655,9 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
     document.querySelector('#work-review-error').textContent='';
     document.querySelector('#work-review-dialog').showModal();
   }
-  function copyText(text){
-    const fallback=()=>{const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw Error('コピーできませんでした。');toast('コピーしました。');};
-    if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast('コピーしました。'),()=>{try{fallback();}catch(e){toast(e.message);}});
+  function copyText(text,message='コピーしました。'){
+    const fallback=()=>{const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw Error('コピーできませんでした。');toast(message);};
+    if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast(message),()=>{try{fallback();}catch(e){toast(e.message);}});
     else fallback();
   }
   function jarvisPromptPanel({project='',task=null}={}){
@@ -3806,11 +3855,11 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
   const latestQuickNotes=()=>[...value.quickNotes].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||b.id.localeCompare(a.id));
   const noteDate=iso=>new Date(iso).toLocaleString('ja-JP',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   function quickInput(id){
-    return `<form class="work-quick-form" data-workspace-quick-form="1"><label class="visually-hidden" for="${id}">ひとことメモの本文</label><textarea id="${id}" name="body" maxlength="4000" rows="3" required placeholder="思いついたことをひとこと。プロジェクトは決めなくてOK"></textarea><div class="work-quick-form-foot"><small>タイトル不要・日時は自動保存</small><button type="submit" class="button primary">${icon('plus')}メモを保存</button></div></form>`;
+    return `<form class="work-quick-form" data-workspace-quick-form="1"><label class="visually-hidden" for="${id}">ひとことメモの本文</label><textarea id="${id}" name="body" maxlength="4000" rows="3" required placeholder="思いついたことをひとこと。プロジェクトは決めなくてOK"></textarea><div class="work-quick-form-foot"><small>タイトル不要・日時は自動保存</small><div class="work-quick-form-actions"><button type="button" class="button secondary" data-workspace-quick-consult-draft="1">${icon('copy')}AI相談用にコピー</button><button type="submit" class="button primary">${icon('plus')}メモを保存</button></div></div></form>`;
   }
   function quickCard(note){
     const linked=value.tasks.find(t=>t.id===note.taskId);
-    return `<article class="work-quick-card"><div class="work-quick-card-head"><time datetime="${esc(note.createdAt)}">${esc(noteDate(note.createdAt))}</time><div class="workspace-inline"><button class="icon-button" type="button" data-workspace-quick-edit="${esc(note.id)}" aria-label="メモを編集">${icon('edit')}</button><button class="icon-button" type="button" data-workspace-quick-delete="${esc(note.id)}" aria-label="メモを削除">${icon('trash')}</button></div></div><p class="work-quick-text">${clean(note.body)}</p><div class="work-quick-card-foot"><span class="work-quick-state">${linked?'タスク化済み ・ '+esc(linked.project||'未分類'):'メモ'}</span>${linked?`<button type="button" class="button secondary" data-workspace-quick-open-task="${esc(linked.id)}">タスクを開く</button>`:`<button type="button" class="button secondary" data-workspace-quick-to-task="${esc(note.id)}">${icon('plus')}タスクにする</button>`}</div></article>`;
+    return `<article class="work-quick-card"><div class="work-quick-card-head"><time datetime="${esc(note.createdAt)}">${esc(noteDate(note.createdAt))}</time><div class="workspace-inline"><button class="icon-button" type="button" data-workspace-quick-edit="${esc(note.id)}" aria-label="メモを編集">${icon('edit')}</button><button class="icon-button" type="button" data-workspace-quick-delete="${esc(note.id)}" aria-label="メモを削除">${icon('trash')}</button></div></div><p class="work-quick-text">${clean(note.body)}</p><div class="work-quick-card-foot"><span class="work-quick-state">${linked?'タスク化済み ・ '+esc(linked.project||'未分類'):'メモ'}</span><div class="work-quick-card-actions"><button type="button" class="button secondary" data-workspace-quick-consult="${esc(note.id)}">${icon('copy')}AI相談用にコピー</button>${linked?`<button type="button" class="button secondary" data-workspace-quick-open-task="${esc(linked.id)}">タスクを開く</button>`:`<button type="button" class="button secondary" data-workspace-quick-to-task="${esc(note.id)}">${icon('plus')}タスクにする</button>`}</div></div></article>`;
   }
   function quickHome(compact=false){
     // The dashboard is for capture, not reviewing the archive; the full list lives at #quick-notes.
@@ -4390,6 +4439,16 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         const note=value.quickNotes.find(n=>n.id===button.dataset.workspaceQuickDelete);if(!note)throw Error('メモが見つかりません。');
         if(!confirm('このひとことメモを削除しますか？関連するタスクは削除されません。'))return true;
         save(workspaceDelete(value,'quickNotes',note.id));toast('メモを削除しました。');return true;
+      }
+      if(button.dataset.workspaceQuickConsult){
+        const note=value.quickNotes.find(n=>n.id===button.dataset.workspaceQuickConsult);if(!note)throw Error('メモが見つかりません。');
+        const linkedTask=note.taskId?value.tasks.find(t=>t.id===note.taskId)||null:null;
+        copyText(buildQuickNoteConsultPrompt({body:note.body,projects:names(),linkedTask}),'AI相談文をコピーしました。');return true;
+      }
+      if(button.dataset.workspaceQuickConsultDraft!==undefined){
+        const form=button.closest?.('[data-workspace-quick-form]');
+        const body=form?.elements?.body?.value??form?.querySelector?.('textarea[name="body"]')?.value??'';
+        copyText(buildQuickNoteConsultPrompt({body,projects:names()}),'AI相談文をコピーしました。');return true;
       }
       if(button.dataset.workspaceQuickToTask){
         const note=value.quickNotes.find(n=>n.id===button.dataset.workspaceQuickToTask);if(!note)throw Error('メモが見つかりません。');

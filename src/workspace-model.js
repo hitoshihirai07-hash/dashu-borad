@@ -643,6 +643,34 @@ export function buildJarvisPrompt({projects=[],type='next_action',project='',tas
   ].filter((line,idx,arr)=>!(line===''&&arr[idx-1]==='')).join('\n').trim();
 }
 
+// ひとことメモをもとに、タスク化前の曖昧な相談用プロンプトを組み立てる（外部送信はしない）
+export function buildQuickNoteConsultPrompt({body='',projects=[],linkedTask=null}={}){
+  const text=String(body||'').trim();
+  if(!text)throw Error('相談したいメモを入力してください。');
+  const statusLabels={todo:'未着手',doing:'進行中',waiting:'待機中',someday:'いつかやる',done:'完了'};
+  const projectList=[...new Set((Array.isArray(projects)?projects:[]).map(p=>String(p||'').trim()).filter(Boolean))].slice(0,15);
+  const hasTask=Boolean(linkedTask&&linkedTask.title);
+  const lines=[hasTask?'【相談内容（ひとことメモ）】':'【相談内容（タスク化前のひとことメモ）】',text];
+  if(hasTask){
+    const meta=[linkedTask.project?`プロジェクト：${linkedTask.project}`:'',`状態：${statusLabels[linkedTask.status]||linkedTask.status}`].filter(Boolean).join('／');
+    lines.push('','【関連タスク】',`${linkedTask.title}（${meta}）`);
+  }else if(projectList.length){
+    lines.push('','【現在のプロジェクト候補】',projectList.join('、'));
+  }
+  lines.push(
+    '','【相談したいこと】',
+    hasTask?'メモと関連タスクの内容を踏まえて、以下をわかりやすく整理してください。':'まだタスクとして整理できていない段階のメモです。以下をわかりやすく整理してください。',
+    '1. このメモの要点・目的の整理',
+    '2. 今すぐ動くべきか、保留・メモのままでよいかの判断材料',
+    '3. 進める場合のタスク案（当てはまりそうなプロジェクト、最初の一手、おおよその見積もり時間）',
+    '4. 次にどの役割へ渡すのがよさそうか（相談の継続／調査・整理／実装など）',
+    '',
+    '確認できないことは推測で断定せず「不明」としてください。',
+    '私の承認なしにタスクの登録・編集・完了処理、Notionの変更、開発、実装を行わないでください。'
+  );
+  return lines.join('\n').trim();
+}
+
 // Only consume complete, trailing tokens. Preserve spelling inside the title.
 export function parseQuickTask(raw,literal=false){
   if (/[\r\n]/.test(raw)) throw Error('1件ずつ貼り付けてください。');
