@@ -1,5 +1,5 @@
 import {showGoalSheet} from './goal-sheet.js';
-import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,dailyWorkForecast,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt,buildQuickNoteConsultPrompt} from './workspace-model.js';
+import {parseQuickTask,WORKSPACE_KEY,HABITS,workspaceFresh,workspaceValidate,workspaceChange,workspaceDelete,workspaceRescheduleTask,workspaceSetTaskDate,quickNoteTaskTitle,workspaceSetProjectVisibility,workspaceToggleHabit,workspaceSaveDiaryEntry,workspaceDeleteDiaryEntry,habitWeek,taskBuckets,firstRoutineDate,workspaceAdvanceTask,workspaceSetTaskStatus,workspaceAiPatch,workspaceSetAiState,dailyPlanner,dailyWorkForecast,workspaceToggleTaskStep,workspaceMoveLink,workspaceSetEventStatus,workspaceRecordReview,calendarPeriod,calendarItems,projectTaskStats,buildWorkspaceRequest,workspaceTaskProgress,workspaceTemplatePayload,workspaceEstimateSummary,workspaceTaskSort,taskWorkSummary,JARVIS_PROMPT_TYPES,buildJarvisPrompt,buildQuickNoteConsultPrompt} from './workspace-model.js';
 
 export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecords,uid,localDate,startRecord,onTaskCompleted,workTimer=null}){
   let value=workspaceFresh(),error='',filter='',search='',taskView='pending',quickSearch='',quickEditId='',pendingQuickNoteId='',formType='tasks',formId='';
@@ -1201,6 +1201,8 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
   function addDiaryLog(date,body){save(workspaceChange(value,'diaryLogs',{date,body},'',uid));}
   function updateDiaryLog(id,body){save(workspaceChange(value,'diaryLogs',{body},id,uid));}
   function deleteDiaryLog(id){save(workspaceDelete(value,'diaryLogs',id));}
+  function saveDiaryEntry(date,payload){save(workspaceSaveDiaryEntry(value,date,payload));}
+  function deleteDiaryEntry(date){save(workspaceDeleteDiaryEntry(value,date));}
   function toggleHabit(day,habitId){save(workspaceToggleHabit(value,day,habitId));}
-  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,addDiaryLog,updateDiaryLog,deleteDiaryLog,toggleHabit,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,refreshForecast,prompts,templates,click,change,input};
+  return {get:()=>value,visibleProjects:names,promoteNotionCandidate,refreshNotionCandidatePrompts,startTaskWork,completeTaskSilently,addDiaryLog,updateDiaryLog,deleteDiaryLog,saveDiaryEntry,deleteDiaryEntry,toggleHabit,error:()=>error,reload,home,actionBoard,quickHome,quickNotesPage,linksHome,links,tasks,projects,homeEvents,habitHome,habits,calendar,refreshForecast,prompts,templates,click,change,input};
 }

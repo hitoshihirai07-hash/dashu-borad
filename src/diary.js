@@ -1,6 +1,8 @@
 import {LIFE_FIELDS, lifeWeekday} from './life-model.js';
 import {HABITS} from './workspace-model.js';
 
+export const DIARY_START_DATE = '2026-12-14';
+
 export function createDiary({
   escapeHTML: esc,
   render,
@@ -26,8 +28,11 @@ export function createDiary({
   let draftBody = '';
   let editingId = '';
   let editDraft = '';
+  let editingEntryDate = '';
+  const entryDrafts = new Map();
   let listPage = 1;
 
+  const isDiaryDate = day => typeof day === 'string' && day >= DIARY_START_DATE;
   const isOffline = () => typeof location !== 'undefined' && location.protocol === 'file:';
   const safeLink = url => typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '';
   const fmtNum = n => n === null || n === undefined ? '—' : String(Number(n.toFixed(2)));
@@ -42,6 +47,12 @@ export function createDiary({
     const d = new Date(iso);
     if (!Number.isFinite(+d)) return '';
     return d.toLocaleTimeString('ja-JP', {hour: '2-digit', minute: '2-digit'});
+  };
+  const fmtDateTime = iso => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (!Number.isFinite(+d)) return '';
+    return d.toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
   };
   const displayDate = day => `${day.replaceAll('-', '/')}（${lifeWeekday(day)}）`;
 
@@ -72,7 +83,7 @@ export function createDiary({
   }
 
   function ensureBodiesForDate(day, force = false) {
-    if (!loaded || isOffline()) return;
+    if (!loaded || isOffline() || isDiaryDate(day)) return;
     const matches = items.filter(x => x.date === day);
     for (const item of matches) loadBody(item.id, force);
   }
@@ -84,16 +95,17 @@ export function createDiary({
       return;
     }
     busy = true;
-    message = 'Notionから今日の運営まとめを取得しています…';
+    message = 'Notionから過去の運営まとめを取得しています…';
     render();
     try {
       const data = await api('/api/notion/daily-summary');
       items = Array.isArray(data.items) ? data.items : [];
       pageBodies.clear();
       loaded = true;
-      message = `今日の運営まとめを ${items.length}件取得しました。`;
+      message = `過去の運営まとめを ${items.length}件取得しました。`;
       busy = false;
       render();
+      if (mode !== 'day' || isDiaryDate(anchor)) toast(message);
       ensureBodiesForDate(anchor, true);
     } catch (e) {
       busy = false;
@@ -178,14 +190,69 @@ export function createDiary({
     </div>`;
   }
 
-  function summaryPanel() {
-    const dayItems = items.filter(x => x.date === anchor);
-    const latest = items.find(x => x.date);
-    return `<section class="panel diary-summary-panel" aria-label="今日の運営まとめ">
+  function diaryEntryPanel() {
+    const entry = workspace.get().diaryEntries?.[anchor] || null;
+    const isEditing = Boolean(entry && editingEntryDate === anchor);
+    const draft = entryDrafts.get(anchor);
+
+    if (entry && !isEditing) {
+      const edited = Boolean(entry.updatedAt && entry.updatedAt !== entry.createdAt);
+      const stamp = edited ? fmtDateTime(entry.updatedAt) : fmtDateTime(entry.createdAt);
+      return `<section class="panel diary-entry-panel" aria-label="日記">
+        <div class="panel-heading">
+          <div>
+            <h2>日記</h2>
+            <small>${displayDate(anchor)}${stamp ? ` ・ ${edited ? '更新 ' : '記録 '}${esc(stamp)}` : ''}</small>
+          </div>
+          <div class="diary-entry-head-actions">
+            <button type="button" class="button secondary" data-diary-entry-edit="${esc(anchor)}">${icon('edit')}編集</button>
+            <button type="button" class="button secondary diary-entry-delete-btn" data-diary-entry-delete="${esc(anchor)}">${icon('trash')}削除</button>
+          </div>
+        </div>
+        <article class="diary-entry-card">
+          ${entry.title ? `<h3 class="diary-entry-title">${esc(entry.title)}</h3>` : ''}
+          <p class="diary-entry-body">${esc(entry.body)}</p>
+        </article>
+      </section>`;
+    }
+
+    const titleVal = draft ? draft.title : (entry ? entry.title : '');
+    const bodyVal = draft ? draft.body : (entry ? entry.body : '');
+    return `<section class="panel diary-entry-panel" aria-label="日記">
       <div class="panel-heading">
         <div>
-          <h2>今日の運営まとめ</h2>
-          <small>Notion「今日の運営まとめ」DB（閲覧専用）</small>
+          <h2>${isEditing ? '日記を編集' : '日記'}</h2>
+          <small>${displayDate(anchor)}（D1同期・バックアップ対象）</small>
+        </div>
+      </div>
+      <form id="diary-entry-form" class="diary-entry-form" data-diary-entry-date="${esc(anchor)}">
+        <label class="diary-entry-field">
+          <span>タイトル <span class="muted">（任意・160文字まで）</span></span>
+          <input id="diary-entry-title" type="text" name="title" maxlength="160" value="${esc(titleVal)}" placeholder="タイトルを入力（空欄でも保存できます）">
+        </label>
+        <label class="diary-entry-field">
+          <span>本文 <span class="muted">（必須・10,000文字まで）</span></span>
+          <textarea id="diary-entry-body" name="body" rows="8" maxlength="10000" required placeholder="今日あったこと、考えたこと、振り返りを自由に記録…">${esc(bodyVal)}</textarea>
+        </label>
+        <div class="diary-entry-form-actions">
+          <small class="muted">${displayDate(anchor)} に保存（ときの記録内で完結・1日1件）</small>
+          <div class="diary-entry-form-buttons">
+            ${isEditing ? '<button type="button" class="button secondary" data-diary-action="cancel-entry-edit">キャンセル</button>' : ''}
+            <button type="submit" class="button primary">${isEditing ? '変更を保存' : '日記を保存'}</button>
+          </div>
+        </div>
+      </form>
+    </section>`;
+  }
+
+  function summaryPanel() {
+    const dayItems = items.filter(x => x.date === anchor);
+    const latest = items.find(x => x.date && !isDiaryDate(x.date));
+    return `<section class="panel diary-summary-panel" aria-label="過去の運営まとめ">
+      <div class="panel-heading">
+        <div>
+          <h2>過去の運営まとめ</h2>
+          <small>Notion「今日の運営まとめ」DB（2026/12/13以前・閲覧専用）</small>
         </div>
         <a class="text-button" href="${SUMMARY_DB_URL}" target="_blank" rel="noopener noreferrer">Notion DBを開く</a>
       </div>
@@ -193,8 +260,8 @@ export function createDiary({
         ? '<p class="muted">オフライン版ではNotionの運営まとめを取得できません。Cloudflare版ログイン時に取得・閲覧できます。</p>'
         : !loaded
           ? `<div class="diary-summary-prompt">
-              <p class="muted">手動取得方式です。ボタンを押すと、Notionから「今日の運営まとめ」と中の内容を取得して表示します。</p>
-              <button type="button" class="button primary" data-diary-action="load" ${busy ? 'disabled' : ''}>${busy ? '取得中…' : '今日の運営まとめを取得'}</button>
+              <p class="muted">手動取得方式です。ボタンを押すと、Notionから2026/12/13以前の運営まとめと中の内容を取得して表示します。</p>
+              <button type="button" class="button secondary" data-diary-action="load" ${busy ? 'disabled' : ''}>${busy ? '取得中…' : '過去の運営まとめを取得'}</button>
             </div>`
           : dayItems.length
             ? dayItems.map(item => `<article class="diary-summary-entry">
@@ -210,7 +277,7 @@ export function createDiary({
                 ${summaryBodyHTML(item.id)}
               </article>`).join('')
             : `<div class="diary-empty-inline">
-                <p class="muted">${anchor === localDate() ? '今日の運営まとめはまだ登録されていません。' : 'この日の運営まとめはありません。'}</p>
+                <p class="muted">この日の運営まとめはありません。</p>
                 ${latest && latest.date !== anchor ? `<button type="button" class="button secondary" data-diary-jump="${esc(latest.date)}">最新のまとめ（${esc(latest.date.replaceAll('-', '/'))}）を見る</button>` : ''}
               </div>`}
       ${message ? `<p class="diary-status-note" role="status">${esc(message)}</p>` : ''}
@@ -358,9 +425,14 @@ export function createDiary({
     const map = new Map();
     const ensure = day => {
       if (!validDate(day)) return null;
-      if (!map.has(day)) map.set(day, {date: day, summaries: [], logs: [], life: null, health: null, times: [], habits: []});
+      if (!map.has(day)) map.set(day, {date: day, entry: null, summaries: [], logs: [], life: null, health: null, times: [], habits: []});
       return map.get(day);
     };
+    for (const [day, entry] of Object.entries(workspace.get().diaryEntries || {})) {
+      if (!entry) continue;
+      const row = ensure(day);
+      if (row) row.entry = entry;
+    }
     for (const s of items) { const row = ensure(s.date); if (row) row.summaries.push(s); }
     for (const l of (workspace.get().diaryLogs || [])) { const row = ensure(l.date); if (row) row.logs.push(l); }
     for (const r of (lifeLog?.getRecords?.() || [])) { const row = ensure(r.date); if (row) row.life = r; }
@@ -376,6 +448,7 @@ export function createDiary({
     if (!q) return true;
     const needle = q.toLocaleLowerCase();
     const parts = [dayRow.date, dayRow.date.replaceAll('-', '/')];
+    if (dayRow.entry) parts.push(dayRow.entry.title || '', dayRow.entry.body || '');
     for (const s of dayRow.summaries) parts.push(s.title, s.summary, ...(s.fields || []));
     for (const l of dayRow.logs) parts.push(l.body);
     if (dayRow.life) {
@@ -397,23 +470,27 @@ export function createDiary({
       <div class="panel-heading">
         <div>
           <h2>${q ? `「${esc(q)}」の検索結果` : '記録のある日一覧'}</h2>
-          <small>${rows.length}日分${!loaded && !isOffline() ? '（運営まとめを検索に含めるには上部から取得してください）' : ''}</small>
+          <small>${rows.length}日分${!loaded && !isOffline() ? '（過去の運営まとめを検索に含めるには上部から取得してください）' : ''}</small>
         </div>
       </div>
       ${slice.length
         ? `<div class="diary-index-list">${slice.map(row => {
             const totalMin = row.times.reduce((s, r) => s + (Number(r.minutes) || 0), 0);
             const firstSummary = row.summaries[0];
-            const snippet = firstSummary?.summary
+            const titleText = row.entry?.title || firstSummary?.title || '';
+            const rawSnippet = row.entry?.body
+              || firstSummary?.summary
               || row.logs[0]?.body
               || row.life?.oneLine
               || row.life?.reflection
               || row.times.map(t => t.activity).slice(0, 3).join(' / ')
               || '';
+            const snippet = rawSnippet.replace(/\s+/g, ' ').trim();
             return `<button type="button" class="diary-index-row ${row.date === anchor ? 'is-current' : ''}" data-diary-jump="${esc(row.date)}">
               <div class="diary-index-top">
                 <strong>${displayDate(row.date)}</strong>
                 <div class="diary-index-badges">
+                  ${row.entry ? '<span class="diary-badge is-diary">日記</span>' : ''}
                   ${row.summaries.length ? '<span class="diary-badge is-summary">運営まとめ</span>' : ''}
                   ${row.logs.length ? `<span class="diary-badge is-log">ログ ${row.logs.length}</span>` : ''}
                   ${row.life ? '<span class="diary-badge">生活ログ</span>' : ''}
@@ -421,7 +498,7 @@ export function createDiary({
                   ${row.habits.length ? `<span class="diary-badge">習慣 ${row.habits.length}/${HABITS.length}</span>` : ''}
                 </div>
               </div>
-              ${firstSummary ? `<div class="diary-index-title">${esc(firstSummary.title)}</div>` : ''}
+              ${titleText ? `<div class="diary-index-title">${esc(titleText)}</div>` : ''}
               ${snippet ? `<p class="diary-index-snippet">${esc(snippet)}</p>` : ''}
             </button>`;
           }).join('')}</div>`
@@ -435,20 +512,21 @@ export function createDiary({
   }
 
   function page() {
+    const primaryPanel = isDiaryDate(anchor) ? diaryEntryPanel() : summaryPanel();
     return `<div class="diary-page">
       <header class="page-heading">
         <div>
           <h1>日記</h1>
-          <p>今日の運営まとめ・生活ログ・時間・習慣・気づきを1日ごとに確認できます。</p>
+          <p>日々の日記と、生活ログ・時間・習慣・気づきを1日ごとに記録・確認できます（2026/12/13以前は過去の運営まとめを閲覧）。</p>
         </div>
         <div class="diary-head-actions">
-          ${!isOffline() ? `<button type="button" class="button ${loaded ? 'secondary' : 'primary'}" data-diary-action="load" ${busy ? 'disabled' : ''}>${busy ? '取得中…' : loaded ? '運営まとめを更新' : '今日の運営まとめを取得'}</button>` : ''}
+          ${!isOffline() ? `<button type="button" class="button secondary" data-diary-action="load" ${busy ? 'disabled' : ''}>${busy ? '取得中…' : loaded ? '過去の運営まとめを更新' : '過去の運営まとめを取得'}</button>` : ''}
         </div>
       </header>
       <div class="diary-toolbar">
         <div class="search diary-search">
           ${icon('search')}
-          <input id="diary-search" type="search" value="${esc(search)}" aria-label="日記を検索" placeholder="運営まとめ・生活ログ・活動・メモを検索">
+          <input id="diary-search" type="search" value="${esc(search)}" aria-label="日記を検索" placeholder="日記・過去の運営まとめ・生活ログ・活動・メモを検索">
         </div>
         <div class="diary-controls">
           <div class="segmented diary-mode-tabs" role="group" aria-label="日記の表示切替">
@@ -466,7 +544,7 @@ export function createDiary({
       ${mode === 'list'
         ? listHTML()
         : `<div class="diary-layout">
-            <div class="diary-main-col">${summaryPanel()}${logsPanel()}</div>
+            <div class="diary-main-col">${primaryPanel}${logsPanel()}</div>
             <div class="diary-side-col">${lifePanel()}${habitsPanel()}${timePanel()}</div>
           </div>`}
     </div>`;
@@ -517,6 +595,33 @@ export function createDiary({
       startRecord?.({date: b.diaryAddTime});
       return true;
     }
+    if (b.diaryEntryEdit) {
+      const day = b.diaryEntryEdit;
+      const target = workspace.get().diaryEntries?.[day];
+      if (!target) { toast('編集対象の日記が見つかりません。'); return true; }
+      editingEntryDate = day;
+      if (!entryDrafts.has(day)) entryDrafts.set(day, {title: target.title || '', body: target.body || ''});
+      render();
+      return true;
+    }
+    if (b.diaryEntryDelete) {
+      const day = b.diaryEntryDelete;
+      if (typeof confirm === 'function' && !confirm('この日の日記を削除しますか？')) return true;
+      const prevEditing = editingEntryDate;
+      const prevDraft = entryDrafts.get(day);
+      try {
+        if (editingEntryDate === day) editingEntryDate = '';
+        entryDrafts.delete(day);
+        workspace.deleteDiaryEntry(day);
+        toast('日記を削除しました。');
+      } catch (e) {
+        editingEntryDate = prevEditing;
+        if (prevDraft) entryDrafts.set(day, prevDraft);
+        render();
+        toast(e.message);
+      }
+      return true;
+    }
     if (b.diaryEdit) {
       const target = (workspace.get().diaryLogs || []).find(x => x.id === b.diaryEdit);
       if (!target) { toast('編集対象のログが見つかりません。'); return true; }
@@ -536,6 +641,11 @@ export function createDiary({
     if (b.diaryAction === 'load') loadSummaries();
     else if (b.diaryAction === 'today') jumpToDate(localDate());
     else if (b.diaryAction === 'cancel-edit') { editingId = ''; editDraft = ''; render(); }
+    else if (b.diaryAction === 'cancel-entry-edit') {
+      if (editingEntryDate) entryDrafts.delete(editingEntryDate);
+      editingEntryDate = '';
+      render();
+    }
     return true;
   }
 
@@ -562,9 +672,19 @@ export function createDiary({
       if (search.trim()) mode = 'list';
       const pos = node.selectionStart;
       render();
-      const field = document.querySelector('#diary-search');
+      const field = typeof document !== 'undefined' ? document.querySelector('#diary-search') : null;
       field?.focus();
       if (typeof pos === 'number') field?.setSelectionRange(pos, pos);
+      return true;
+    }
+    if (node.id === 'diary-entry-title' || node.id === 'diary-entry-body') {
+      const form = node.closest?.('#diary-entry-form');
+      const day = validDate(form?.dataset?.diaryEntryDate) ? form.dataset.diaryEntryDate : anchor;
+      const saved = workspace.get().diaryEntries?.[day];
+      const current = entryDrafts.get(day) || {title: saved?.title || '', body: saved?.body || ''};
+      if (node.id === 'diary-entry-title') current.title = node.value;
+      if (node.id === 'diary-entry-body') current.body = node.value;
+      entryDrafts.set(day, current);
       return true;
     }
     if (node.id === 'diary-log-input') {
@@ -580,6 +700,28 @@ export function createDiary({
 
   function submit(event) {
     const form = event.target;
+    if (form.id === 'diary-entry-form') {
+      event.preventDefault();
+      const day = validDate(form.dataset?.diaryEntryDate) ? form.dataset.diaryEntryDate : anchor;
+      const prevEditing = editingEntryDate;
+      const prevDraft = entryDrafts.get(day);
+      try {
+        const title = String(form.elements.title?.value || '');
+        const body = String(form.elements.body?.value || '');
+        if (!body.trim()) { toast('日記の本文を入力してください。'); return true; }
+        const existed = Boolean(workspace.get().diaryEntries?.[day]);
+        editingEntryDate = '';
+        entryDrafts.delete(day);
+        workspace.saveDiaryEntry(day, {title, body});
+        toast(existed ? '日記を更新しました。' : '日記を保存しました。');
+      } catch (e) {
+        editingEntryDate = prevEditing;
+        if (prevDraft) entryDrafts.set(day, prevDraft);
+        render();
+        toast(e.message);
+      }
+      return true;
+    }
     if (form.id === 'diary-log-form') {
       event.preventDefault();
       try {

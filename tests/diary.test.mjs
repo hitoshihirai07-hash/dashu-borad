@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {onRequest as dailySummaryApi} from '../functions/api/notion/daily-summary.js';
-import {createDiary} from '../src/diary.js';
-import {workspaceFresh, workspaceChange, workspaceDelete, workspaceValidate, workspaceToggleHabit} from '../src/workspace-model.js';
+import {createDiary, DIARY_START_DATE} from '../src/diary.js';
+import {createWorkspace} from '../src/workspace.js';
+import {WORKSPACE_KEY, workspaceFresh, workspaceChange, workspaceDelete, workspaceValidate, workspaceToggleHabit, workspaceSaveDiaryEntry, workspaceDeleteDiaryEntry} from '../src/workspace-model.js';
 import {collectCloudData, validateCloudData, nonEmptyCloudData} from '../src/cloud-schema.js';
 import {validDate, shiftDate, uid} from '../src/model.js';
 
@@ -223,7 +224,8 @@ test('日記UI: 手動取得でまとめと本文を表示し、生活ログ・�
 
   // 初期表示：自動取得せず、生活ログ・歩数・習慣・時間記録・気になったことログが見える
   const initialHtml = diary.page();
-  assert.match(initialHtml, /今日の運営まとめを取得/);
+  assert.match(initialHtml, /過去の運営まとめを取得/);
+  assert.match(initialHtml, /class="button secondary" data-diary-action="load"/);
   assert.match(initialHtml, /7\.5時間/);
   assert.match(initialHtml, /8,420歩/);
   assert.match(initialHtml, /1 \/ 4/);
@@ -296,4 +298,297 @@ test('日記UI: 手動取得でまとめと本文を表示し、生活ログ・�
   diary.click({dataset: {diaryShift: '-1'}});
   assert.equal(diary.getAnchor(), '2026-12-02');
   assert.match(diary.page(), /この日の運営まとめはありません/);
+});
+
+test('diaryEntries データモデル: CRUD・バリデーション・最大5000日・後方互換・クラウド非空判定・workspace連携', () => {
+  // 旧バックアップ（diaryEntriesキーなし）の後方互換
+  const legacy = workspaceFresh();
+  delete legacy.diaryEntries;
+  assert.deepEqual(workspaceValidate(legacy).diaryEntries, {});
+
+  // 作成（タイトルあり・タイトル空欄）と更新（createdAt保持）
+  let w = workspaceFresh();
+  w = workspaceSaveDiaryEntry(w, '2026-12-14', {title: '  新日記のスタート  ', body: '今日からときの記録内で日記を書く。'});
+  assert.equal(w.diaryEntries['2026-12-14'].title, '新日記のスタート');
+  assert.equal(w.diaryEntries['2026-12-14'].body, '今日からときの記録内で日記を書く。');
+  const firstCreatedAt = w.diaryEntries['2026-12-14'].createdAt;
+
+  w = workspaceSaveDiaryEntry(w, '2026-12-14', {title: '', body: 'タイトルなしでも更新できる。\n2行目の記録。'});
+  assert.equal(w.diaryEntries['2026-12-14'].title, '');
+  assert.equal(w.diaryEntries['2026-12-14'].body, 'タイトルなしでも更新できる。\n2行目の記録。');
+  assert.equal(w.diaryEntries['2026-12-14'].createdAt, firstCreatedAt);
+
+  // バリデーション（必須・文字数・日付・最大5,000日）
+  assert.throws(() => workspaceSaveDiaryEntry(w, '2026-12-14', {title: 'タイトルのみ', body: '   '}), /本文を入力/);
+  assert.throws(() => workspaceSaveDiaryEntry(w, '2026-12-14', {title: 'あ'.repeat(161), body: '本文'}), /160文字/);
+  assert.throws(() => workspaceSaveDiaryEntry(w, '2026-12-14', {title: '', body: 'い'.repeat(10001)}), /10,000文字/);
+  assert.throws(() => workspaceSaveDiaryEntry(w, '2026-02-30', {title: '', body: '不正日付'}), /日付が不正/);
+
+  const tooMany = workspaceFresh();
+  const baseTime = new Date('2010-01-01T00:00:00Z');
+  for (let i = 0; i < 5001; i++) {
+    const d = new Date(baseTime.getTime() + i * 86400000).toISOString().slice(0, 10);
+    tooMany.diaryEntries[d] = {title: '', body: 'ok', createdAt: '2026-12-14T00:00:00Z', updatedAt: '2026-12-14T00:00:00Z'};
+  }
+  assert.throws(() => workspaceValidate(tooMany), /件数が不正/);
+
+  // diaryEntries のみでもクラウド非空判定が true になること
+  const map = new Map([[WORKSPACE_KEY, JSON.stringify(w)]]);
+  const bundle = collectCloudData({getItem: k => map.get(k) ?? null});
+  assert.equal(validateCloudData(bundle).format, 'toki-cloud-state-v1');
+  assert.equal(nonEmptyCloudData(bundle), true);
+
+  // 削除（存在しない日の削除もエラーにならない）
+  w = workspaceDeleteDiaryEntry(w, '2026-12-14');
+  assert.deepEqual(w.diaryEntries, {});
+  assert.deepEqual(workspaceDeleteDiaryEntry(w, '2026-12-14').diaryEntries, {});
+
+  // createWorkspace 経由の saveDiaryEntry / deleteDiaryEntry 永続化
+  const oldDoc = globalThis.document;
+  const oldLoc = globalThis.location;
+  const oldWin = globalThis.window;
+  globalThis.document = {
+    querySelector: () => ({addEventListener() {}}),
+    addEventListener() {}
+  };
+  globalThis.location = {hash: '#diary'};
+  globalThis.window = {innerWidth: 1200};
+  try {
+    const storageMap = new Map();
+    const storage = {getItem: k => storageMap.get(k) ?? null, setItem: (k, v) => storageMap.set(k, v)};
+    let renders = 0;
+    const ws = createWorkspace({
+      storage,
+      render: () => { renders++; },
+      toast() {},
+      icon: () => '',
+      escapeHTML,
+      getTimeRecords: () => [],
+      uid,
+      localDate: () => '2026-12-14',
+      startRecord() {}
+    });
+    ws.saveDiaryEntry('2026-12-14', {title: '保存確認', body: 'D1同期対象の本文'});
+    assert.equal(ws.get().diaryEntries['2026-12-14'].title, '保存確認');
+    assert.equal(JSON.parse(storageMap.get(WORKSPACE_KEY)).diaryEntries['2026-12-14'].body, 'D1同期対象の本文');
+    assert.ok(renders >= 1);
+
+    ws.deleteDiaryEntry('2026-12-14');
+    assert.equal(ws.get().diaryEntries['2026-12-14'], undefined);
+    assert.deepEqual(JSON.parse(storageMap.get(WORKSPACE_KEY)).diaryEntries, {});
+  } finally {
+    globalThis.document = oldDoc;
+    globalThis.location = oldLoc;
+    globalThis.window = oldWin;
+  }
+});
+
+test('日記UI: 境界日（2026-12-14）切替・日記CRUD・編集時の下書き保持・既存パネル維持', () => {
+  assert.equal(DIARY_START_DATE, '2026-12-14');
+  let wsState = workspaceFresh();
+  let renderCount = 0;
+  const toasts = [];
+  const workspaceStub = {
+    get: () => wsState,
+    addDiaryLog(date, body) { wsState = workspaceChange(wsState, 'diaryLogs', {date, body}, '', uid); renderCount++; },
+    updateDiaryLog(id, body) { wsState = workspaceChange(wsState, 'diaryLogs', {body}, id, uid); renderCount++; },
+    deleteDiaryLog(id) { wsState = workspaceDelete(wsState, 'diaryLogs', id); renderCount++; },
+    saveDiaryEntry(date, payload) { wsState = workspaceSaveDiaryEntry(wsState, date, payload); renderCount++; },
+    deleteDiaryEntry(date) { wsState = workspaceDeleteDiaryEntry(wsState, date); renderCount++; },
+    toggleHabit(day, habitId) { wsState = workspaceToggleHabit(wsState, day, habitId); renderCount++; }
+  };
+
+  const diary = createDiary({
+    escapeHTML,
+    render: () => { renderCount++; },
+    toast: m => toasts.push(m),
+    icon: () => '',
+    getTimeRecords: () => [],
+    lifeLog: {getRecords: () => [], getHealth: () => [], openRecord() {}},
+    workspace: workspaceStub,
+    startRecord() {},
+    localDate: () => '2026-12-14',
+    validDate,
+    shiftDate
+  });
+
+  // 2026-12-14（境界日当日）：未記入フォーム表示＋補助ボタン＋既存パネル維持
+  const day14Empty = diary.page();
+  assert.match(day14Empty, /id="diary-entry-form"/);
+  assert.match(day14Empty, /id="diary-entry-title"/);
+  assert.match(day14Empty, /id="diary-entry-body"/);
+  assert.doesNotMatch(day14Empty, /diary-summary-panel/);
+  assert.match(day14Empty, /class="button secondary" data-diary-action="load"[^>]*>過去の運営まとめを取得<\/button>/);
+  assert.match(day14Empty, /気になったこと・ログ/);
+  assert.match(day14Empty, /生活ログ/);
+  assert.match(day14Empty, /習慣チェック/);
+  assert.match(day14Empty, /時間記録/);
+
+  // 2026-12-13（境界日前日）：従来の過去の運営まとめパネルへ切替
+  diary.click({dataset: {diaryShift: '-1'}});
+  assert.equal(diary.getAnchor(), '2026-12-13');
+  const day13Html = diary.page();
+  assert.match(day13Html, /diary-summary-panel/);
+  assert.match(day13Html, /過去の運営まとめ/);
+  assert.doesNotMatch(day13Html, /id="diary-entry-form"/);
+
+  // 2026-12-14へ戻して新規作成（XSSエスケープ確認含む）
+  diary.click({dataset: {diaryShift: '1'}});
+  assert.equal(diary.getAnchor(), '2026-12-14');
+  diary.submit({
+    target: {
+      id: 'diary-entry-form',
+      dataset: {diaryEntryDate: '2026-12-14'},
+      elements: {
+        title: {value: '初回の日記<b>テスト</b>'},
+        body: {value: '夕方散歩した。<script>alert(1)</script>\n明日は記事を書く。'}
+      }
+    },
+    preventDefault() {}
+  });
+  const savedCard = diary.page();
+  assert.match(savedCard, /diary-entry-card/);
+  assert.match(savedCard, /初回の日記&lt;b&gt;テスト&lt;\/b&gt;/);
+  assert.match(savedCard, /夕方散歩した。&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(savedCard, /<script>alert\(1\)<\/script>/);
+  assert.match(savedCard, /data-diary-entry-edit="2026-12-14"/);
+  assert.match(savedCard, /data-diary-entry-delete="2026-12-14"/);
+
+  // 編集開始 → 下書き入力 → 習慣チェック（再描画）や別日移動・復帰を挟んでも下書き保持
+  diary.click({dataset: {diaryEntryEdit: '2026-12-14'}});
+  assert.match(diary.page(), /id="diary-entry-form"/);
+  diary.input({id: 'diary-entry-title', value: '書きかけのタイトル'});
+  diary.input({id: 'diary-entry-body', value: '書きかけの本文（保持されること）'});
+  diary.change({dataset: {diaryHabit: 'walk'}});
+  let editingHtml = diary.page();
+  assert.match(editingHtml, /書きかけのタイトル/);
+  assert.match(editingHtml, /書きかけの本文（保持されること）/);
+
+  // 12/15へ移動しても12/14の下書きは混ざらず、12/14へ戻ると編集下書きが保持されている
+  diary.click({dataset: {diaryShift: '1'}});
+  assert.equal(diary.getAnchor(), '2026-12-15');
+  assert.doesNotMatch(diary.page(), /書きかけのタイトル/);
+  assert.doesNotMatch(diary.page(), /書きかけの本文（保持されること）/);
+  diary.click({dataset: {diaryShift: '-1'}});
+  editingHtml = diary.page();
+  assert.match(editingHtml, /書きかけのタイトル/);
+  assert.match(editingHtml, /書きかけの本文（保持されること）/);
+
+  // 編集キャンセルで元の保存内容へ戻る
+  diary.click({dataset: {diaryAction: 'cancel-entry-edit'}});
+  assert.match(diary.page(), /初回の日記&lt;b&gt;テスト&lt;\/b&gt;/);
+  assert.doesNotMatch(diary.page(), /書きかけの本文/);
+
+  // タイトル空欄での更新保存
+  diary.click({dataset: {diaryEntryEdit: '2026-12-14'}});
+  diary.submit({
+    target: {
+      id: 'diary-entry-form',
+      dataset: {diaryEntryDate: '2026-12-14'},
+      elements: {title: {value: ''}, body: {value: 'タイトル空欄の更新本文'}}
+    },
+    preventDefault() {}
+  });
+  const untitledCard = diary.page();
+  assert.match(untitledCard, /タイトル空欄の更新本文/);
+  assert.doesNotMatch(untitledCard, /diary-entry-title/);
+
+  // 削除すると未記入フォームに戻る
+  diary.click({dataset: {diaryEntryDelete: '2026-12-14'}});
+  assert.equal(wsState.diaryEntries['2026-12-14'], undefined);
+  assert.match(diary.page(), /id="diary-entry-form"/);
+  assert.ok(renderCount > 0);
+});
+
+test('日記UI: 一覧・検索モードで日記タイトル・本文を横断検索し、日記バッジと運営まとめバッジを区別表示する', async () => {
+  let wsState = workspaceFresh();
+  wsState = workspaceSaveDiaryEntry(wsState, '2026-12-14', {
+    title: '球春到来に向けた準備',
+    body: 'Player Lensのデータ設計を見直した。\n構成メモも更新。'
+  });
+  wsState = workspaceSaveDiaryEntry(wsState, '2026-12-15', {
+    title: '',
+    body: 'タイトルなしの散歩メモと読書の感想。'
+  });
+
+  const diary = createDiary({
+    escapeHTML,
+    render() {},
+    toast() {},
+    icon: () => '',
+    getTimeRecords: () => [],
+    lifeLog: {getRecords: () => [], getHealth: () => [], openRecord() {}},
+    workspace: {
+      get: () => wsState,
+      saveDiaryEntry(date, payload) { wsState = workspaceSaveDiaryEntry(wsState, date, payload); },
+      deleteDiaryEntry(date) { wsState = workspaceDeleteDiaryEntry(wsState, date); },
+      addDiaryLog() {},
+      updateDiaryLog() {},
+      deleteDiaryLog() {},
+      toggleHabit() {}
+    },
+    startRecord() {},
+    localDate: () => '2026-12-14',
+    validDate,
+    shiftDate
+  });
+
+  // 過去の運営まとめ（2026-12-13）を取得
+  globalThis.fetch = async url => {
+    const u = String(url);
+    if (u.includes('?page_id=')) return jsonRes({id: pageA, blocks: [], truncated: false});
+    return jsonRes({
+      items: [{
+        id: pageA,
+        title: '2026/12/13｜旧Notion最終まとめ',
+        date: '2026-12-13',
+        summary: '運営まとめの最終回を記録した。',
+        fields: ['その他'],
+        category: '当日記録',
+        url: 'https://app.notion.com/p/pageA'
+      }]
+    });
+  };
+  try {
+    diary.click({dataset: {diaryAction: 'load'}});
+    await flush();
+    await flush();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  // 一覧モード：日記バッジと運営まとめバッジが区別表示され、スニペットも出る
+  diary.click({dataset: {diaryMode: 'list'}});
+  const allList = diary.page();
+  assert.match(allList, /<span class="diary-badge is-diary">日記<\/span>/);
+  assert.match(allList, /<span class="diary-badge is-summary">運営まとめ<\/span>/);
+  assert.match(allList, /球春到来に向けた準備/);
+  assert.match(allList, /Player Lensのデータ設計を見直した。 構成メモも更新。/);
+  assert.match(allList, /タイトルなしの散歩メモと読書の感想。/);
+  assert.match(allList, /2026\/12\/13｜旧Notion最終まとめ/);
+
+  // 日記タイトルで検索
+  diary.input({id: 'diary-search', value: '球春到来'});
+  const byTitle = diary.page();
+  assert.match(byTitle, /data-diary-jump="2026-12-14"/);
+  assert.doesNotMatch(byTitle, /data-diary-jump="2026-12-15"/);
+  assert.doesNotMatch(byTitle, /data-diary-jump="2026-12-13"/);
+
+  // 日記本文で検索
+  diary.input({id: 'diary-search', value: '読書の感想'});
+  const byBody = diary.page();
+  assert.match(byBody, /data-diary-jump="2026-12-15"/);
+  assert.doesNotMatch(byBody, /data-diary-jump="2026-12-14"/);
+  assert.doesNotMatch(byBody, /data-diary-jump="2026-12-13"/);
+
+  // 過去の運営まとめで検索し、クリックで過去日の運営まとめ表示へ遷移
+  diary.input({id: 'diary-search', value: '最終回'});
+  const bySummary = diary.page();
+  assert.match(bySummary, /data-diary-jump="2026-12-13"/);
+  assert.doesNotMatch(bySummary, /data-diary-jump="2026-12-14"/);
+  assert.doesNotMatch(bySummary, /data-diary-jump="2026-12-15"/);
+
+  diary.click({dataset: {diaryJump: '2026-12-13'}});
+  assert.equal(diary.getAnchor(), '2026-12-13');
+  assert.match(diary.page(), /diary-summary-panel/);
 });

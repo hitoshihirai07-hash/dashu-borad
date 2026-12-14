@@ -8,7 +8,7 @@ export const HABITS = Object.freeze([
   {id:'daily', label:'今日の記録'},
 ]);
 export const workspaceFresh = () => ({
-  format:'toki-workspace',version:1,projects:[],tasks:[],notes:[],prompts:[],templates:[],links:[],events:[],reviews:[],quickNotes:[],diaryLogs:[],focusDays:{},habits:{},hiddenProjects:[],deletedTaskIds:[]
+  format:'toki-workspace',version:1,projects:[],tasks:[],notes:[],prompts:[],templates:[],links:[],events:[],reviews:[],quickNotes:[],diaryLogs:[],diaryEntries:{},focusDays:{},habits:{},hiddenProjects:[],deletedTaskIds:[]
 });
 const validClock = v => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const validTimestamp = v => !v || Number.isFinite(Date.parse(v));
@@ -146,6 +146,17 @@ export function workspaceValidate(value){
     diaryIds.add(id);
     return {id,date,body,createdAt,updatedAt};
   });
+  // 日記画面で2026-12-14以降に1日1件記録する日記。既存バックアップ互換のため任意項目。
+  const rawDiaryEntries=value.diaryEntries??{},diaryEntries={};
+  if(!rawDiaryEntries||typeof rawDiaryEntries!=='object'||Array.isArray(rawDiaryEntries)||Object.keys(rawDiaryEntries).length>5000)throw Error('日記の保存形式または件数が不正です。');
+  for(const [day,entry] of Object.entries(rawDiaryEntries)){
+    if(!validDay(day)||!entry||typeof entry!=='object'||Array.isArray(entry))throw Error('日記の日付または内容が不正です。');
+    const title=str(entry.title??'',160),body=str(entry.body,10000,true);
+    const createdAt=str(entry.createdAt,40,true),updatedAt=str(entry.updatedAt,40,true);
+    if(!Number.isFinite(Date.parse(createdAt))||!Number.isFinite(Date.parse(updatedAt)))throw Error('日記の日時が不正です。');
+    diaryEntries[day]={title,body,createdAt,updatedAt};
+  }
+  out.diaryEntries=diaryEntries;
   const raw=value.habits??{};
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length>5000)throw Error('習慣の履歴が不正です。');
   const allowed=new Set(HABITS.map(x=>x.id)),habits={};
@@ -242,6 +253,24 @@ export function workspaceToggleHabit(current,day,habitId){
   const habits={...current.habits};
   if(entries.size)habits[day]=[...entries];else delete habits[day];
   return workspaceValidate({...current,habits});
+}
+export function workspaceSaveDiaryEntry(current,day,{title='',body=''}={}){
+  current=workspaceValidate(current);
+  if(!validDay(day))throw Error('日記の日付が不正です。');
+  if(typeof title!=='string'||title.length>160)throw Error('日記のタイトルは160文字以内で入力してください。');
+  if(typeof body!=='string'||!body.trim())throw Error('日記の本文を入力してください。');
+  if(body.length>10000)throw Error('日記の本文は10,000文字以内で入力してください。');
+  const now=new Date().toISOString(),prev=current.diaryEntries[day];
+  const entry={title:title.trim(),body,createdAt:prev?.createdAt||now,updatedAt:now};
+  return workspaceValidate({...current,diaryEntries:{...current.diaryEntries,[day]:entry}});
+}
+export function workspaceDeleteDiaryEntry(current,day){
+  current=workspaceValidate(current);
+  if(!validDay(day))throw Error('日記の日付が不正です。');
+  if(!Object.hasOwn(current.diaryEntries,day))return current;
+  const diaryEntries={...current.diaryEntries};
+  delete diaryEntries[day];
+  return workspaceValidate({...current,diaryEntries});
 }
 export function habitWeek(current,date){
   current=workspaceValidate(current);
