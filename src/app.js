@@ -345,9 +345,10 @@ async function importFile(file){if(!file)return;try{if(file.size>10*1024*1024)th
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;
   try{
     if(button.dataset.slackReport){
-      if(!appUnlocked||!validDate(button.dataset.slackReport))return;
+      const day=button.dataset.slackReport==='today'?localDate():button.dataset.slackReport;
+      if(!appUnlocked||!validDate(day))return;
       if(storageError||workspace.error())return toast('データの読み込みエラーを解消してから日報を作成してください。');
-      openSlackReport({day:button.dataset.slackReport,workspace:workspace.get(),records:data.records,
+      openSlackReport({day,workspace:workspace.get(),records:data.records,
         dialog:$('#slack-report-dialog'),toast,online:location.protocol!=='file:'}).catch(()=>toast('日報を開けませんでした。'));
       return;
     }

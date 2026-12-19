@@ -926,7 +926,8 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .home-stage-work .home-doing-list {max-height:24vh;overflow-y:auto}
 .home-stage-work .home-doing-item {display:flex;align-items:center;gap:8px;padding:4px 6px}
 .home-doing-item label {font-size:12px;white-space:nowrap}
-.home-stage-work .home-card-actions {border-top:1px solid var(--line);margin-top:6px}
+.home-stage-work .home-card-actions {border-top:1px solid var(--line);margin-top:6px;padding-top:4px;flex-wrap:wrap}
+.home-doing [data-slack-report] {margin-left:auto;min-height:28px;padding:4px 10px;font-size:12px}
 @media (min-width:951px) {
   .home-stage-work {grid-template-rows:auto}
 }
@@ -4010,7 +4011,10 @@ function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTimeRecord
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         ${aiLead?`<div class="home-ai-summary"><button type="button" class="home-ai-link" data-workspace-select-task="${esc(aiLead.id)}">${aiReview.length?`<span class="work-ai-badge is-review">AI確認待ち ${aiReview.length}件</span>`:''}${aiWaiting.length?`<span class="work-ai-badge is-requested">AI依頼中 ${aiWaiting.length}件</span>`:''}<span class="home-ai-link-go">確認する ›</span></button></div>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
-        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
+        <div class="home-card-actions">
+          <a class="text-button" href="#notion-backlog">次回タスク候補を確認</a>
+          <button type="button" class="button secondary" data-slack-report="today" aria-haspopup="dialog">Slackに日報を送信</button>
+        </div>
         ${syncButton}</section>`;
     }
     const today=localDate(),b=taskBuckets(value.tasks,today),focus=[...b.overdue,...b.today,...value.tasks.filter(t=>t.status==='doing'&&!b.overdue.includes(t)&&!b.today.includes(t)),...b.upcoming].slice(0,6);
@@ -6759,9 +6763,10 @@ async function importFile(file){if(!file)return;try{if(file.size>10*1024*1024)th
 document.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;
   try{
     if(button.dataset.slackReport){
-      if(!appUnlocked||!validDate(button.dataset.slackReport))return;
+      const day=button.dataset.slackReport==='today'?localDate():button.dataset.slackReport;
+      if(!appUnlocked||!validDate(day))return;
       if(storageError||workspace.error())return toast('データの読み込みエラーを解消してから日報を作成してください。');
-      openSlackReport({day:button.dataset.slackReport,workspace:workspace.get(),records:data.records,
+      openSlackReport({day,workspace:workspace.get(),records:data.records,
         dialog:$('#slack-report-dialog'),toast,online:location.protocol!=='file:'}).catch(()=>toast('日報を開けませんでした。'));
       return;
     }

@@ -20,6 +20,7 @@ function harness(initial, defaults, blockedStorage=false){
   const sandbox={document,window:{innerWidth:1365,addEventListener:(k,fn)=>winEvents[k]=fn,scrollTo(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},location:{hash:'#dashboard',protocol:'file:'},navigator:{},crypto:webcrypto,Blob,URL:{createObjectURL:b=>{downloads.push(b);return 'blob:test';},revokeObjectURL(){}},setTimeout:()=>1,clearTimeout(){},fetch:async()=>({ok:true,json:async()=>({items:[]})}),console};
   if(defaults)storage.set('toki-input-defaults-v2',JSON.stringify(defaults));
   if(blockedStorage)Object.defineProperty(sandbox,'localStorage',{get(){throw Error('SecurityError');}});
+  sandbox.openSlackReport=async ({day,dialog})=>{dialog.previewDate=day;dialog.showModal();};
   vm.runInNewContext(script,sandbox);
   const life={readLife:()=>JSON.parse(storage.get(LIFE_KEY)),nav:hash=>{sandbox.location.hash=hash;winEvents.hashchange();},submitLife:()=>el('#life-form').events.submit({preventDefault(){},currentTarget:el('#life-form')}),importLife:async incoming=>{await el('#life-import-file').events.change({target:{files:[{size:100,text:async()=>JSON.stringify(incoming)}]}});assert.equal(el('#life-import-dialog').open,true);el('#life-import-apply').events.click();assert.equal(el('#life-import-error').textContent,'');}};
   return {...life,el,storage,downloads,html:()=>el('#main').innerHTML,read:()=>JSON.parse(storage.get('toki-records-v1')),click:async dataset=>docEvents.click({target:{closest:()=>({dataset})}}),change:(id,value)=>docEvents.change({target:{id,value}}),add:async values=>{await docEvents.click({target:{closest:()=>({dataset:{action:'add'}})}});for(const [k,v]of Object.entries(values))el('#record-form').elements[k].value=v;el('#record-form').events.submit({preventDefault(){},currentTarget:el('#record-form')});assert.equal(el('#form-error').textContent,'');},import:async data=>{await el('#import-file').events.change({target:{files:[{size:100,text:async()=>JSON.stringify(data)}]}});assert.equal(el('#merge-dialog').open,true);el('#merge-apply').events.click();},event:docEvents};
@@ -124,7 +125,7 @@ test('dashboard shows only today total and the time records page keeps quick-rec
 
 test('dashboard shows work and life controls together without a switch',()=>{
  const h=harness(),html=h.html();
- assert.match(html,/次回タスク候補を確認<\/a><\/div>\s*<button[^>]*data-notion-action="sync"[^>]*>まとめて同期<\/button>/);
+ assert.match(html,/次回タスク候補を確認<\/a>\s*<button[^>]*data-slack-report="today"[^>]*>Slackに日報を送信<\/button>\s*<\/div>\s*<button[^>]*data-notion-action="sync"[^>]*>まとめて同期<\/button>/);
  assert.doesNotMatch(html,/data-home-panel=/);
  assert.match(html,/class="home-stage-work"/);assert.match(html,/class="home-dashboard-grid home-stage-life">/);
  for(const name of ['よく使うリンク','今日のタスク','ひとことメモ','今日の習慣','生活ログ','時間の記録'])assert.match(html,new RegExp(name));
@@ -134,6 +135,17 @@ test('dashboard shows work and life controls together without a switch',()=>{
  assert.doesNotMatch(html,/今日の3件/);
  assert.ok(html.indexOf('今日のタスク')<html.indexOf('よく使うリンク'));
  for(const removed of ['最近のメモ','最近の記録','時間の推移','今日やる3件','今日の予定','期間の集計'])assert.doesNotMatch(html,new RegExp(removed));
+});
+
+test('Slack preview uses today from home and the selected date from the planner without saving',async()=>{
+ const h=harness(),dialog=h.el('#slack-report-dialog'),before=[...h.storage];
+ assert.ok(!dialog.open);
+ await h.click({slackReport:'today'});
+ assert.equal(dialog.previewDate,localDate());
+ dialog.close();
+ await h.click({slackReport:'2026-10-15'});
+ assert.equal(dialog.previewDate,'2026-10-15');
+ assert.deepEqual([...h.storage],before);
 });
 
 test('life sleep presets save by weekday and apply previous-night bedtime; yesterday copy only fills sleep times',async()=>{

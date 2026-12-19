@@ -422,7 +422,10 @@ export function createWorkspace({storage,render,toast,escapeHTML:esc,icon,getTim
         ${overdueCount?`<a class="text-button" href="#tasks">期限を過ぎた未完了タスクが${overdueCount}件</a>`:''}
         ${aiLead?`<div class="home-ai-summary"><button type="button" class="home-ai-link" data-workspace-select-task="${esc(aiLead.id)}">${aiReview.length?`<span class="work-ai-badge is-review">AI確認待ち ${aiReview.length}件</span>`:''}${aiWaiting.length?`<span class="work-ai-badge is-requested">AI依頼中 ${aiWaiting.length}件</span>`:''}<span class="home-ai-link-go">確認する ›</span></button></div>`:''}
         <div class="home-doing-list">${rows.join('')||'<p class="muted home-doing-empty">今日のタスクはありません。</p>'}</div>
-        <div class="home-card-actions"><a class="text-button" href="#notion-backlog">次回タスク候補を確認</a></div>
+        <div class="home-card-actions">
+          <a class="text-button" href="#notion-backlog">次回タスク候補を確認</a>
+          <button type="button" class="button secondary" data-slack-report="today" aria-haspopup="dialog">Slackに日報を送信</button>
+        </div>
         ${syncButton}</section>`;
     }
     const today=localDate(),b=taskBuckets(value.tasks,today),focus=[...b.overdue,...b.today,...value.tasks.filter(t=>t.status==='doing'&&!b.overdue.includes(t)&&!b.today.includes(t)),...b.upcoming].slice(0,6);

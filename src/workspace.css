@@ -857,7 +857,8 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .home-stage-work .home-doing-list {max-height:24vh;overflow-y:auto}
 .home-stage-work .home-doing-item {display:flex;align-items:center;gap:8px;padding:4px 6px}
 .home-doing-item label {font-size:12px;white-space:nowrap}
-.home-stage-work .home-card-actions {border-top:1px solid var(--line);margin-top:6px}
+.home-stage-work .home-card-actions {border-top:1px solid var(--line);margin-top:6px;padding-top:4px;flex-wrap:wrap}
+.home-doing [data-slack-report] {margin-left:auto;min-height:28px;padding:4px 10px;font-size:12px}
 @media (min-width:951px) {
   .home-stage-work {grid-template-rows:auto}
 }
