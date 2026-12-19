@@ -123,6 +123,18 @@ test('dashboard shows only today total and the time records page keeps quick-rec
  h.nav('#dashboard');assert.match(h.html(),/今日の合計<\/span><strong>1時間30分/);
 });
 
+test('Beeper is reachable without an extension and never requests a token on the public page',()=>{
+ const h=harness(),before=[...h.storage];
+ h.nav('#beeper');
+ assert.match(h.html(),/<h1>Beeper<\/h1>/);
+ assert.match(h.html(),/chrome:\/\/extensions/);
+ assert.match(h.html(),/edge:\/\/extensions/);
+ assert.doesNotMatch(h.html(),/<input|<textarea|<form/);
+ h.nav('#dashboard');
+ assert.match(h.html(),/data-slack-report="today"/);
+ assert.deepEqual([...h.storage],before);
+});
+
 test('dashboard shows work and life controls together without a switch',()=>{
  const h=harness(),html=h.html();
  assert.match(html,/次回タスク候補を確認<\/a>\s*<button[^>]*data-slack-report="today"[^>]*>Slackに日報を送信<\/button>\s*<\/div>\s*<button[^>]*data-notion-action="sync"[^>]*>まとめて同期<\/button>/);

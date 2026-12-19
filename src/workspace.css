@@ -859,6 +859,12 @@ body:has(.home-dashboard){height:auto;min-height:100dvh;overflow:auto}body:has(.
 .home-doing-item label {font-size:12px;white-space:nowrap}
 .home-stage-work .home-card-actions {border-top:1px solid var(--line);margin-top:6px;padding-top:4px;flex-wrap:wrap}
 .home-doing [data-slack-report] {margin-left:auto;min-height:28px;padding:4px 10px;font-size:12px}
+.beeper-setup {max-width:760px;line-height:1.8;overflow-wrap:anywhere}
+.beeper-setup ol {padding-left:1.6em}
+.beeper-setup li+li {margin-top:10px}
+.beeper-setup code {background:#eff6f2;padding:3px 6px;border-radius:4px}
+/* Older extensions insert their own navigation link. Keep just one visible. */
+.sidebar nav:has(a[href="#beeper"]:not([data-nav])) a[data-nav="beeper"] {display:none}
 @media (min-width:951px) {
   .home-stage-work {grid-template-rows:auto}
 }
