@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GIANTS_2027_SCHEDULE,GIANTS_2027_UNDATED,GIANTS_2027_SNAPSHOT} from '../src/baseball-schedule-2027.js';
 import {normalizeBaseballGame} from '../src/baseball-model.js';
-import {seedGiantsSchedule2027,onRequest} from '../functions/api/baseball/games.js';
+import {seedGiantsSchedule2027,seedGiantsPreseason2027,onRequest} from '../functions/api/baseball/games.js';
+import {renderGiantsMonth} from '../src/baseball-calendar.js';
 import {createBaseball} from '../src/baseball.js';
 import {createHash} from 'node:crypto';
 
@@ -123,10 +124,50 @@ test('初期登録APIは認証された画面からのPOSTのみ対応',async()=
   const request=make('POST',{'Content-Type':'application/json',Origin:origin});
   const res=await onRequest({request,env});
   assert.equal(res.status,200);
-  assert.equal((await res.json()).created,140);
+  assert.deepEqual(await res.json(),{created:156,regularCreated:140,preseasonCreated:16,alreadySeeded:false,pending:3});
   const second=await onRequest({request:make('POST',{'Content-Type':'application/json',Origin:origin}),env});
   assert.equal((await second.json()).created,0);
-  assert.equal(rows.size,142); // session, 140試合, marker
+  assert.equal(rows.size,159); // session, 156試合, 2 markers
+});
+test('公式戦登録済みならオープン戦だけ追加。再実行・途中中断でも既存の試合とメモを保持',async()=>{
+  const {db,rows}=makeD1();
+  await seedGiantsSchedule2027(db,fixtureOwner);
+  const id='2027-02-20~exhibition~広島~1';
+  const game=normalizeBaseballGame({date:'2027-02-20',gameType:'exhibition',opponent:'広島',state:'finished',giantsScore:2,opponentScore:0});
+  rows.set(prefix+id,{revision:7,payload:JSON.stringify({game})});
+  rows.set('__baseball_note_v1__:'+fixtureOwner+':'+id,{revision:2,payload:'既存メモ'});
+  const previous=structuredClone(rows);
+  const batch=db.batch;
+  db.batch=async statements=>{await batch(statements.slice(0,4));throw Error('中断');};
+  await assert.rejects(seedGiantsPreseason2027(db,fixtureOwner),/中断/);
+  db.batch=batch;
+  assert.equal((await seedGiantsPreseason2027(db,fixtureOwner)).created,12);
+  assert.equal((await seedGiantsPreseason2027(db,fixtureOwner)).created,0);
+  for(const [k,v] of previous)assert.deepEqual(rows.get(k),v);
+  assert.equal([...rows.keys()].filter(k=>k.startsWith(prefix)).length,156);
+});
+test('巨人のオープン戦は2月3試合・3月13試合、主催9試合。時刻は編集後も保持',async()=>{
+  const {db,rows}=makeD1();
+  assert.equal((await seedGiantsPreseason2027(db,fixtureOwner)).created,16);
+  const items=[...rows].filter(([key])=>key.startsWith(prefix)).map(([key,row])=>({id:key.slice(prefix.length),...JSON.parse(row.payload)}));
+  assert.equal(items.filter(x=>x.game.location==='home').length,9);
+  assert.equal(new Set(items.map(x=>x.game.date)).size,16);
+  for(const {game} of items){
+    assert.equal(game.gameType,'exhibition');
+    assert.equal(game.state,'scheduled');
+    assert.equal(game.giantsScore,null);
+    assert.equal(game.opponentScore,null);
+    assert.equal(game.result,'');
+    assert.ok(game.stadium);
+    assert.match(game.startTime,/^(13|14|18):00$/);
+    assert.equal(normalizeBaseballGame({...game,state:'playing'}).startTime,game.startTime);
+  }
+  assert.throws(()=>normalizeBaseballGame({...items[0].game,startTime:'24:60'}),/開始時刻/);
+  const feb=renderGiantsMonth(items,2027,2,String),mar=renderGiantsMonth(items,2027,3,String);
+  assert.match(feb,/3試合/);
+  assert.match(feb,/2027-02-20 オープン戦 巨人対広島 13:00 開始/);
+  assert.match(mar,/13試合/);
+  assert.match(mar,/2027-03-21 オープン戦 巨人対ロッテ 14:00 開始/);
 });
 test('2027年を選択したときだけ登録し、未定試合に仮の日付は付けない',async()=>{
   const stored=[],target='2027-03-26~regular~中日~1';
@@ -134,7 +175,7 @@ test('2027年を選択したときだけ登録し、未定試合に仮の日付�
   const fetcher=async(path,options={})=>{
     if(path==='/api/baseball/games'&&options.method==='POST'){
       stored.push(JSON.parse(options.body).action);
-      return {ok:true,json:async()=>({created:140,alreadySeeded:false,pending:3})};
+      return {ok:true,json:async()=>({created:16,regularCreated:0,preseasonCreated:16,alreadySeeded:false,pending:3})};
     }
     if(path==='/api/baseball/games')return {ok:true,json:async()=>data};
     if(path.includes('/notes?'))return {ok:true,json:async()=>({items:[]})};
@@ -148,6 +189,7 @@ test('2027年を選択したときだけ登録し、未定試合に仮の日付�
   assert.deepEqual(stored,['seed-2027']);
   const page=ui.page();
   assert.match(page,/2027年3月/);
+  assert.match(page,/オープン戦16試合を追加/);
   assert.match(page,/中日/);
   assert.match(page,/日程未定の試合（3試合）/);
   ui.click({dataset:{baseball:'pending-2027',pendingIndex:'0'}});

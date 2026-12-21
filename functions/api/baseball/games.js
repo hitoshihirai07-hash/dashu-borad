@@ -1,6 +1,6 @@
 import {verifySession} from '../../../src/server-auth.js';
 import {normalizeBaseballGame} from '../../../src/baseball-model.js';
-import {GIANTS_2027_SCHEDULE,GIANTS_2027_UNDATED,GIANTS_2027_SNAPSHOT} from '../../../src/baseball-schedule-2027.js';
+import {GIANTS_2027_SCHEDULE,GIANTS_2027_UNDATED,GIANTS_2027_SNAPSHOT,GIANTS_2027_PRESEASON,GIANTS_2027_PRESEASON_URL} from '../../../src/baseball-schedule-2027.js';
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{
   status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}
@@ -14,18 +14,28 @@ const readRows=async(DB,start)=>{
   return (rows.results||[]).map(row=>({id:row.owner.slice(start.length),revision:row.revision,...JSON.parse(row.payload)}));
 };
 const seedKey=owner=>'__baseball_schedule_seed_v1__:'+owner+':2027';
-// 初回だけ2027年の確定日程を保存。既存の手入力・試合記録は絶対に上書きしない。
+// 公式戦の登録済みマーカーはそのまま使い、オープン戦は別に完了を記録する。
+export function seedGiantsSchedule2027(DB,owner){
+  return seedSchedule(DB,owner,{
+    marker:seedKey(owner),schedule:GIANTS_2027_SCHEDULE,gameType:'regular',
+    snapshot:GIANTS_2027_SNAPSHOT,expected:140,pending:GIANTS_2027_UNDATED.length
+  });
+}
+export function seedGiantsPreseason2027(DB,owner){
+  return seedSchedule(DB,owner,{
+    marker:seedKey(owner)+':exhibition',schedule:GIANTS_2027_PRESEASON,gameType:'exhibition',
+    snapshot:'2026-12-18',expected:16,pending:0,sourceUrl:GIANTS_2027_PRESEASON_URL
+  });
+}
 // 中断した場合は次回の操作で再実行できるよう、完了印は最後に保存する。
-export async function seedGiantsSchedule2027(DB,owner){
-  const marker=seedKey(owner);
+async function seedSchedule(DB,owner,{marker,schedule,gameType,snapshot,expected,pending,sourceUrl}){
   if(await DB.prepare('SELECT revision FROM app_state WHERE owner=?').bind(marker).first())
-    return {created:0,alreadySeeded:true,pending:GIANTS_2027_UNDATED.length};
-  if(GIANTS_2027_SCHEDULE.length!==140||GIANTS_2027_UNDATED.length!==3)
+    return {created:0,alreadySeeded:true,pending};
+  if(schedule.length!==expected||(gameType==='regular'&&pending!==3))
     throw Error('2027年日程データの件数が一致しません。');
   const seen=new Set(),now=new Date().toISOString(),updates=[];
-  for(const row of GIANTS_2027_SCHEDULE){
-    const [date,opponent,location,stadium]=row;
-    const game=normalizeBaseballGame({date,opponent,location,stadium,gameNumber:1,gameType:'regular',state:'scheduled'});
+  for(const [date,opponent,location,stadium,startTime] of schedule){
+    const game=normalizeBaseballGame({date,opponent,location,stadium,startTime,sourceUrl,gameNumber:1,gameType,state:'scheduled'});
     const id=identity(game);
     if(seen.has(id))throw Error('初期日程に重複した試合があります。');
     seen.add(id);
@@ -41,8 +51,8 @@ export async function seedGiantsSchedule2027(DB,owner){
     created+=results.reduce((sum,result)=>sum+(result?.meta?.changes===1?1:0),0);
   }
   await DB.prepare('INSERT INTO app_state (owner,revision,payload,updated_at) VALUES (?,1,?,?) ON CONFLICT(owner) DO NOTHING')
-    .bind(marker,JSON.stringify({snapshot:GIANTS_2027_SNAPSHOT,dated:seen.size,pending:GIANTS_2027_UNDATED.length}),now).run();
-  return {created,alreadySeeded:false,pending:GIANTS_2027_UNDATED.length};
+    .bind(marker,JSON.stringify({snapshot,dated:seen.size,pending}),now).run();
+  return {created,alreadySeeded:false,pending};
 };
 
 export async function onRequest({request,env}){
@@ -62,7 +72,12 @@ export async function onRequest({request,env}){
     if(new TextEncoder().encode(raw).length>16_000)return json({error:'試合データが大きすぎます。'},413);
     let input;
     try{input=JSON.parse(raw);}catch{return json({error:'JSONが不正です。'},400);}
-    if(input?.action==='seed-2027')return json(await seedGiantsSchedule2027(env.DB,owner));
+    if(input?.action==='seed-2027'){
+      const regular=await seedGiantsSchedule2027(env.DB,owner);
+      const preseason=await seedGiantsPreseason2027(env.DB,owner);
+      return json({created:regular.created+preseason.created,alreadySeeded:regular.alreadySeeded&&preseason.alreadySeeded,
+        pending:regular.pending,regularCreated:regular.created,preseasonCreated:preseason.created});
+    }
     if(!['create','update'].includes(input?.action))return json({error:'操作が不正です。'},400);
     let game;
     try{game=normalizeBaseballGame(input.game);}catch(e){return json({error:e.message},400);}

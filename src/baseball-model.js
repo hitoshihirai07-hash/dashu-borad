@@ -29,6 +29,8 @@ export function normalizeBaseballGame(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('試合データが不正です。');
   const date=textField(input.date,10);
   if(!validBaseballDate(date))throw Error('正しい試合日を選んでください。');
+  const startTime=textField(input.startTime,5);
+  if(startTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime))throw Error('試合開始時刻を確認してください。');
   const opponent=textField(input.opponent,40);
   if(!BASEBALL_OPPONENTS.includes(opponent))throw Error('対戦相手を選んでください。');
   const gameNumber=Number(input.gameNumber===undefined?1:input.gameNumber);
@@ -48,6 +50,7 @@ export function normalizeBaseballGame(input){
   }
   return {
     date,season:Number(date.slice(0,4)),opponent,gameNumber,gameType,state,location,
+    ...(startTime?{startTime}:{}),
     stadium:textField(input.stadium,100),
     giantsStarter:textField(input.giantsStarter,100),
     opponentStarter:textField(input.opponentStarter,100),

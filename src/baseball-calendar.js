@@ -1,4 +1,6 @@
-// Giants match calendar: self-contained markup driven by saved games, not by remote fetching.
+import {GIANTS_2027_PRESEASON} from './baseball-schedule-2027.js';
+// 「練習試合」も同じ区分なので、公表済みのカードだけをオープン戦と表示する。
+const preseasonCards=new Set(GIANTS_2027_PRESEASON.map(([date,opponent])=>date+'~'+opponent));
 export function renderGiantsMonth(items,year,month,escapeHTML){
   if(!Number.isInteger(year)||!Number.isInteger(month)||month<1||month>12)throw Error('表示月が不正です。');
   const esc=escapeHTML;
@@ -25,9 +27,11 @@ export function renderGiantsMonth(items,year,month,escapeHTML){
   const oneGame=item=>{
     const game=item.game;
     const where=game.location==='home'?'主催':'遠征';
-    return '<button type="button" class="baseball-calendar-game'+(game.state==='finished'?' finished':'')+'" data-baseball="calendar-pick" data-game-id="'+esc(item.id)+'" aria-label="'+esc(game.date+' 巨人対'+game.opponent+' '+resultText(game)+' 試合詳細を開く')+'">'
-      +'<strong>'+esc(game.opponent)+'</strong><span class="baseball-calendar-location">'+where+'</span>'
-      +'<span class="baseball-calendar-score">'+esc(resultText(game))+'</span>'
+    const kind=game.gameType==='exhibition'&&game.gameNumber===1&&preseasonCards.has(game.date+'~'+game.opponent)?'オープン戦':'';
+    const score=game.state==='scheduled'&&game.startTime?game.startTime+' 開始':resultText(game);
+    return '<button type="button" class="baseball-calendar-game'+(game.state==='finished'?' finished':'')+'" data-baseball="calendar-pick" data-game-id="'+esc(item.id)+'" aria-label="'+esc(game.date+' '+kind+' 巨人対'+game.opponent+' '+score+' 試合詳細を開く')+'">'
+      +'<strong>'+esc(game.opponent)+'</strong><span class="baseball-calendar-location">'+(kind?kind+'・':'')+where+'</span>'
+      +'<span class="baseball-calendar-score">'+esc(score)+'</span>'
       +'<small>先発：'+esc(game.giantsStarter||'未登録')+'</small>'
       +'</button>';
   };

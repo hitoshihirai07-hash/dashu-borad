@@ -23,6 +23,7 @@ export function createBaseball({escapeHTML:esc,render,toast,fetcher=fetch}){
     return '<section class="panel baseball-edit"><div class="panel-heading"><h2>'+(editing?'試合情報を修正':'試合を新規登録')+'</h2><button type="button" class="button secondary" data-baseball="cancel">試合画面に戻る</button></div>'
     +'<form id="baseball-game-form"><div class="baseball-fields">'
     +formInput('date','試合日',g.date,'date','required min="2000-01-01" max="2100-12-31" '+(editing?'readonly':''))
+    +formInput('startTime','開始時刻（日本時間）',g.startTime,'time')
     +formSelect('opponent','対戦相手',opps,g.opponent).replace('<select name="opponent">','<select name="opponent" '+(editing?'disabled':'')+'>')
     +formInput('gameNumber','同日の試合番号',g.gameNumber,'number','min="1" max="3" required '+(editing?'readonly':''))
     +formSelect('gameType','試合区分',v=>pick(BASEBALL_TYPES,v),g.gameType).replace('<select name="gameType">','<select name="gameType" '+(editing?'disabled':'')+'>')
@@ -43,7 +44,7 @@ export function createBaseball({escapeHTML:esc,render,toast,fetcher=fetch}){
     const g=item.game;
     return '<section class="panel baseball-detail" aria-label="試合の基本情報">'
       +'<div class="baseball-summary-line"><div class="baseball-summary-content">'
-      +'<span class="baseball-summary-date">'+esc(showDate(g.date))+' ・ '+label(g.stadium)+' ・ '+esc(BASEBALL_TYPES[g.gameType]||'試合')+'</span>'
+      +'<span class="baseball-summary-date">'+esc(showDate(g.date))+(g.startTime?' '+esc(g.startTime):'')+' ・ '+label(g.stadium)+' ・ '+esc(BASEBALL_TYPES[g.gameType]||'試合')+'</span>'
       +'<div class="baseball-score"><strong>巨人 '+label(g.giantsScore)+' <span class="baseball-dash">―</span> '+label(g.opponentScore)+' '+esc(g.opponent)+'</strong><span class="baseball-result">'+esc(result(g))+'・'+esc(status(g))+'</span></div>'
       +'<p class="baseball-summary-starters">先発：巨人 '+label(g.giantsStarter)+'　／　'+esc(g.opponent)+' '+label(g.opponentStarter)+'</p>'
       +'</div><div class="baseball-summary-actions"><button type="button" class="button primary" data-baseball="notion-import" '+(notionBusy?'disabled':'')+'>'+(notionBusy?'インポート中…':'Notionへインポート')+'</button><button type="button" class="button secondary" data-baseball="official-preview" '+(officialBusy?'disabled':'')+'>NPB結果を取得</button><button type="button" class="button secondary" data-baseball="edit">試合情報を編集</button></div></div>'
@@ -85,7 +86,14 @@ export function createBaseball({escapeHTML:esc,render,toast,fetcher=fetch}){
       const response=await fetcher('/api/baseball/games',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'seed-2027'})});
       const data=await response.json();
       if(!response.ok)throw Error(data.error||'2027年の日程を登録できませんでした。');
-      scheduleFeedback=data.alreadySeeded?'2027年の初期日程は登録済みです。':('2027年の確定日程を'+data.created+'試合追加しました。既存の試合記録は保持しました。');
+      if(data.preseasonCreated===undefined){
+        scheduleFeedback='2027年の公式戦日程を確認しました。';
+      }else{
+        const added=[];
+        if(data.regularCreated)added.push('公式戦'+data.regularCreated+'試合');
+        if(data.preseasonCreated)added.push('オープン戦'+data.preseasonCreated+'試合');
+        scheduleFeedback=added.length?added.join('・')+'を追加しました。':'2027年の公式戦・オープン戦の初期日程は登録済みです。';
+      }
     }catch(e){scheduleFeedback='日程の初期登録に失敗しました：'+e.message;}
     finally{seeding2027=false;await load();}
   }
